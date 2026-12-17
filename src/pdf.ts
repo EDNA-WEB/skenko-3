@@ -95,6 +95,7 @@ export async function importPdf(uri: string, fileName: string) {
   const id = newId();
   const bytes = await readBytes(uri);
   const pdf = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  if (pdf.isEncrypted) throw new Error('Toto PDF je chránené heslom. SKENKO ho zatiaľ nevie upravovať – odomkni ho a skús znova.');
   const n = pdf.getPageCount();
   const dir = docDir(id);
   dir.create({ intermediates: true });

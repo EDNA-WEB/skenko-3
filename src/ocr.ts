@@ -40,6 +40,7 @@ async function ocrDoc(id: string) {
   for (let i = 0; i < n; i++) {
     d = getDoc(id);
     if (!d || !d.pages[i] || d.pages[i].text !== undefined) continue;
+    const rev = d.updated;
     const img = await PdfThumbnail.generate(pdfFile(id).uri, i, { maxWidth: 2000, quality: 92 });
     const res = await TextRecognition.recognize(img.uri);
     try {
@@ -61,6 +62,11 @@ async function ocrDoc(id: string) {
     const text = res.blocks.map((b) => b.text).join('\n\n');
     const cur = getDoc(id);
     if (!cur) return;
+    if (cur.updated !== rev) {
+      // počas rozpoznávania sa strany zmenili – začni odznova so správnym poradím
+      queue.push(id);
+      return;
+    }
     patchDoc(id, { pages: cur.pages.map((p, j) => (j === i ? { ...p, text, words } : p)) });
   }
   if (getSettings().textLayer) await addTextLayer(id);

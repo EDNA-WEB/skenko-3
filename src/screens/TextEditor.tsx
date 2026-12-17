@@ -1,0 +1,214 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, View } from 'react-native';
+import { WebView as RNWebView } from 'react-native-webview';
+const WebView: any = RNWebView;
+import * as Sharing from 'expo-sharing';
+import * as Print from 'expo-print';
+import * as ImagePicker from 'expo-image-picker';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { File, Paths } from 'expo-file-system';
+import { PDFDocument, degrees, rgb } from 'pdf-lib';
+import fontkit from '@pdf-lib/fontkit';
+import { Asset } from 'expo-asset';
+import html from '../web/textEditorHtml';
+import { ensureDocFonts, embeddedFontCss } from '../docfonts';
+import { getOfficeFile, readContent, renameOffice, writeContent } from '../files';
+import { getDocs } from '../store';
+import { nav, withBusy } from '../nav';
+import { safeName } from '../pdf';
+import { ActionSheet, SheetItem } from '../components/ui';
+import { C } from '../theme';
+
+export default function TextEditor({ id }: { id: string }) {
+  const web = useRef<any>(null);
+  const [base, setBase] = useState<string | null>(null);
+  const [scanPick, setScanPick] = useState<SheetItem[] | null>(null);
+
+  useEffect(() => {
+    ensureDocFonts()
+      .then(setBase)
+      .catch(() => setBase(''));
+  }, []);
+
+  const send = (m: any) => web.current?.injectJavaScript(`window.__skenko && window.__skenko(${JSON.stringify(m)}); true;`);
+
+  async function onMessage(e: any) {
+    let m: any;
+    try {
+      m = JSON.parse(e.nativeEvent.data);
+    } catch {
+      return;
+    }
+    const f = getOfficeFile(id);
+    switch (m.type) {
+      case 'ready': {
+        const c: any = (await readContent(id)) ?? {};
+        send({ type: 'load', name: f?.name ?? 'Dokument', doc: c.doc, html: c.html, docxB64: c.docxB64, page: c.page, isNew: !!c.isNew });
+        break;
+      }
+      case 'save':
+        writeContent(id, { doc: m.doc, page: m.page }, { preview: m.preview, words: m.words, pages: m.pages });
+        break;
+      case 'back':
+        nav.back();
+        break;
+      case 'rename':
+        renameOffice(id, m.name);
+        break;
+      case 'export':
+        if (m.format === 'docx') await shareBase64(m.b64, `${safeName(m.name)}.docx`, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+        else if (m.format === 'txt') await shareText(m.text, `${safeName(m.name)}.txt`);
+        else if (m.format === 'pdf') await withBusy('Vytváram PDF…', () => makePdf(m, false));
+        break;
+      case 'print':
+        await withBusy('Pripravujem tlač…', () => makePdf(m, true));
+        break;
+      case 'pick':
+        if (m.what === 'image' || m.what === 'camera') await pickImage(m.what === 'camera');
+        else if (m.what === 'scan') pickScan();
+        break;
+    }
+  }
+
+  async function shareBase64(b64: string, name: string, mime: string) {
+    const out = new File(Paths.cache, name);
+    if (out.exists) out.delete();
+    out.create();
+    out.write(b64, { encoding: 'base64' });
+    await Sharing.shareAsync(out.uri, { mimeType: mime, dialogTitle: name });
+  }
+  async function shareText(text: string, name: string) {
+    const out = new File(Paths.cache, name);
+    if (out.exists) out.delete();
+    out.create();
+    out.write(text);
+    await Sharing.shareAsync(out.uri, { mimeType: 'text/plain', dialogTitle: name });
+  }
+
+  async function makePdf(m: any, printOnly: boolean) {
+    const fontCss = await embeddedFontCss(m.fonts ?? ['Calibri', 'Cambria']);
+    const full = m.html.replace('<style>', `<style>${fontCss}`);
+    const sizes: Record<string, [number, number]> = { A4: [210, 297], A5: [148, 210], A3: [297, 420], Letter: [215.9, 279.4], Legal: [215.9, 355.6], DL: [110, 220] };
+    let [w, h] = sizes[m.page?.size] ?? sizes.A4;
+    if (m.page?.orientation === 'landscape') [w, h] = [h, w];
+    const pt = (mm: number) => Math.round((mm / 25.4) * 72);
+    if (printOnly) {
+      await Print.printAsync({ html: full, width: pt(w), height: pt(h) });
+      return;
+    }
+    const { uri } = await Print.printToFileAsync({ html: full, width: pt(w), height: pt(h) });
+    const stamped = await stampPdf(uri, m.page);
+    const out = new File(Paths.cache, `${safeName(m.name)}.pdf`);
+    if (out.exists) out.delete();
+    out.create();
+    out.write(stamped);
+    await Sharing.shareAsync(out.uri, { mimeType: 'application/pdf', dialogTitle: m.name });
+  }
+
+  async function pickImage(camera: boolean) {
+    try {
+      if (camera) {
+        const p = await ImagePicker.requestCameraPermissionsAsync();
+        if (!p.granted) return Alert.alert('Fotoaparát', 'Appka nemá povolenie používať fotoaparát.');
+      }
+      const r = camera
+        ? await ImagePicker.launchCameraAsync({ quality: 0.8 })
+        : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85 });
+      if (r.canceled || !r.assets?.[0]) return;
+      const a = r.assets[0];
+      const ctx = ImageManipulator.manipulate(a.uri);
+      if ((a.width ?? 0) > 1400) ctx.resize({ width: 1400 });
+      const img = await ctx.renderAsync();
+      const res = await img.saveAsync({ format: SaveFormat.JPEG, compress: 0.78, base64: true });
+      send({ type: 'insertImage', src: `data:image/jpeg;base64,${res.base64}`, width: Math.min(480, res.width) });
+    } catch (e: any) {
+      Alert.alert('Obrázok sa nepodarilo vložiť', String(e?.message ?? e));
+    }
+  }
+
+  function pickScan() {
+    const scans = getDocs().filter((d) => d.pages.some((p) => p.text?.trim()));
+    if (!scans.length) {
+      Alert.alert('Žiadny rozpoznaný text', 'V SKENKO Scan zatiaľ nemáš dokument s rozpoznaným textom. Naskenuj dokument a text sa rozpozná automaticky.');
+      return;
+    }
+    setScanPick(
+      scans.slice(0, 12).map((d) => ({
+        label: d.name,
+        onPress: () => send({ type: 'insertText', text: d.pages.map((p) => p.text ?? '').join('\n\n') }),
+      })),
+    );
+  }
+
+  if (base === null)
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EEF0F3' }}>
+        <ActivityIndicator size="large" color={C.ink} />
+      </View>
+    );
+
+  return (
+    <View style={{ flex: 1, backgroundColor: '#EEF0F3' }}>
+      <WebView
+        ref={web}
+        originWhitelist={['*']}
+        source={{ html, baseUrl: base || undefined }}
+        injectedJavaScriptBeforeContentLoaded={`window.__FONT_BASE=${JSON.stringify(base || './')};true;`}
+        onMessage={onMessage}
+        allowFileAccess
+        allowFileAccessFromFileURLs
+        allowUniversalAccessFromFileURLs
+        javaScriptEnabled
+        domStorageEnabled
+        keyboardDisplayRequiresUserAction={false}
+        hideKeyboardAccessoryView
+        setSupportMultipleWindows={false}
+        overScrollMode="never"
+        textZoom={100}
+        style={{ flex: 1, backgroundColor: '#EEF0F3' }}
+      />
+      <ActionSheet visible={!!scanPick} onClose={() => setScanPick(null)} title="Vložiť text zo skenu" items={scanPick ?? []} />
+    </View>
+  );
+}
+
+// hlavička, päta, čísla strán, vodoznak a rámček priamo do PDF
+let stampFont: Uint8Array | null = null;
+async function stampPdf(uri: string, page: any): Promise<Uint8Array> {
+  const bytes = await new File(uri).bytes();
+  const pdf = await PDFDocument.load(bytes);
+  const needs = page?.header || page?.footer || page?.pageNumbers || page?.watermark || page?.border;
+  if (!needs) return bytes;
+  if (!stampFont) {
+    const a = Asset.fromModule(require('../../assets/fonts/PdfText.ttf'));
+    await a.downloadAsync();
+    stampFont = await new File(a.localUri ?? a.uri).bytes();
+  }
+  pdf.registerFontkit(fontkit);
+  const font = await pdf.embedFont(stampFont, { subset: true });
+  const pages = pdf.getPages();
+  const gray = rgb(0.42, 0.44, 0.47);
+  pages.forEach((p, i) => {
+    const { width, height } = p.getSize();
+    const ml = (page.margins?.left ?? 2.5) * 28.35;
+    const mr = (page.margins?.right ?? 2.5) * 28.35;
+    if (page.header) {
+      const t = String(page.header).split('\n')[0];
+      const tw = font.widthOfTextAtSize(t, 9);
+      p.drawText(t, { x: width - mr - tw, y: height - Math.max(18, (page.margins?.top ?? 2.5) * 28.35 * 0.5), size: 9, font, color: gray });
+    }
+    const foot = [page.footer ? String(page.footer).split('\n')[0] : '', page.pageNumbers ? `Strana ${i + 1} z ${pages.length}` : ''].filter(Boolean).join('   ');
+    if (foot) {
+      const tw = font.widthOfTextAtSize(foot, 9);
+      p.drawText(foot, { x: (width - tw) / 2, y: Math.max(14, (page.margins?.bottom ?? 2.5) * 28.35 * 0.4), size: 9, font, color: gray });
+    }
+    if (page.watermark) {
+      const s = 64;
+      const tw = font.widthOfTextAtSize(page.watermark, s);
+      p.drawText(page.watermark, { x: width / 2 - (tw / 2) * 0.77, y: height / 2 - (tw / 2) * 0.64, size: s, font, color: rgb(0.6, 0.6, 0.6), opacity: 0.18, rotate: degrees(40) });
+    }
+    if (page.border) p.drawRectangle({ x: 18, y: 18, width: width - 36, height: height - 36, borderColor: rgb(0.5, 0.5, 0.5), borderWidth: 1 });
+    void ml;
+  });
+  return pdf.save();
+}

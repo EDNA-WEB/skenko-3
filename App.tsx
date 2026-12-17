@@ -1,21 +1,30 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, BackHandler, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, BackHandler, Pressable, StyleSheet, View, Alert } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
+import { BlurTargetView, BlurView } from 'expo-blur';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Folder, Home as HomeIc, Plus, Settings as SetIc, Wrench } from 'lucide-react-native';
+import { Folder, Home as HomeIc, Plus, Search, Settings as SetIc } from 'lucide-react-native';
 import { C, F } from './src/theme';
 import { Busy, T } from './src/components/ui';
+import { CreateAction, CreateMenu, ModuleSwitcher, createIcons } from './src/components/modui';
 import { loadStore } from './src/store';
-import { Tab, nav, scanNew, useNav } from './src/nav';
+import { loadOffice } from './src/files';
+import { MODULES } from './src/modules';
+import { Tab, importFlow, nav, scanNew, useNav } from './src/nav';
 import Splash from './src/screens/Splash';
-import Home from './src/screens/Home';
+import Hub from './src/screens/Hub';
+import ScanHome from './src/screens/ScanHome';
 import Docs from './src/screens/Docs';
 import Editor from './src/screens/Editor';
 import Viewer from './src/screens/Viewer';
 import Tools from './src/screens/Tools';
 import Settings from './src/screens/Settings';
+import Files from './src/screens/Files';
+import TextHome, { importDocx, newTextDoc } from './src/screens/TextHome';
+import TextEditor from './src/screens/TextEditor';
+import SheetsHome from './src/screens/SheetsHome';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -42,17 +51,17 @@ function Root() {
   const fade = useRef(new Animated.Value(1)).current;
   const navState = useNav();
   const insets = useSafeAreaInsets();
+  const blurTarget = useRef<React.ComponentRef<typeof View>>(null);
 
   useEffect(() => {
-    loadStore().finally(() => setReady(true));
+    Promise.all([loadStore(), loadOffice()]).finally(() => setReady(true));
   }, []);
 
   useEffect(() => {
     if (!fonts) return;
     SplashScreen.hideAsync().catch(() => {});
     Animated.timing(progress, { toValue: ready ? 1 : 0.7, duration: ready ? 700 : 1200, useNativeDriver: false }).start(({ finished }) => {
-      if (finished && ready)
-        Animated.timing(fade, { toValue: 0, duration: 260, useNativeDriver: true }).start(() => setSplash(false));
+      if (finished && ready) Animated.timing(fade, { toValue: 0, duration: 260, useNativeDriver: true }).start(() => setSplash(false));
     });
   }, [fonts, ready]);
 
@@ -64,21 +73,46 @@ function Root() {
   if (!fonts) return null;
 
   const top = navState.stack[navState.stack.length - 1];
+  const mod = navState.module;
   let screen: React.ReactNode;
   if (top.name === 'editor') screen = <Editor key={top.id} id={top.id} />;
   else if (top.name === 'viewer') screen = <Viewer key={top.id + (top.page ?? 0)} id={top.id} page={top.page} q={top.q} />;
-  else if (navState.tab === 'docs') screen = <Docs />;
-  else if (navState.tab === 'tools') screen = <Tools />;
+  else if (top.name === 'scanDocs') screen = <Docs />;
+  else if (top.name === 'scanTools') screen = <Tools />;
+  else if (top.name === 'textEditor') screen = <TextEditor key={top.id} id={top.id} />;
+  else if (top.name === 'sheetEditor') screen = <SheetsHome />;
+  else if (navState.tab === 'files') screen = <Files />;
+  else if (navState.tab === 'search') screen = <Files search />;
   else if (navState.tab === 'settings') screen = <Settings />;
-  else screen = <Home />;
+  else if (mod === 'scan') screen = <ScanHome />;
+  else if (mod === 'text') screen = <TextHome />;
+  else if (mod === 'sheets') screen = <SheetsHome />;
+  else screen = <Hub />;
 
   const showTabs = top.name === 'tabs';
+  const fullBleed = top.name === 'textEditor';
+
+  const actions: CreateAction[] = (() => {
+    const scan: CreateAction = { key: 'scan', m: 'scan', label: 'Skenovať dokument', sub: 'kamera nájde okraje papiera sama', icon: createIcons.scan(), onPress: () => { nav.module('scan'); scanNew(); } };
+    const text: CreateAction = { key: 'text', m: 'text', label: 'Nový textový dokument', sub: 'píš a formátuj ako vo Worde', icon: createIcons.text(), onPress: () => { nav.module('text'); newTextDoc(); } };
+    const docx: CreateAction = { key: 'docx', m: 'text', label: 'Otvoriť Word dokument', sub: '.docx alebo .txt z telefónu', icon: createIcons.import(), onPress: () => { nav.module('text'); importDocx(); } };
+    const pdf: CreateAction = { key: 'pdf', m: 'scan', label: 'Otvoriť PDF', sub: 'upraviť, zlúčiť, rozpoznať text', icon: createIcons.import(), onPress: async () => { nav.module('scan'); const d = await importFlow(); if (d) { nav.setToolsDoc(d.id); nav.push({ name: 'scanTools' }); } } };
+    const sheet: CreateAction = { key: 'sheet', m: 'sheets', label: 'Nová tabuľka', sub: 'SKENKO Sheets – pripravuje sa', icon: createIcons.sheet(), onPress: () => { nav.module('sheets'); Alert.alert('SKENKO Sheets', 'Tabuľkový modul príde v najbližšej aktualizácii.'); } };
+    if (mod === 'text') return [text, docx, scan];
+    if (mod === 'sheets') return [sheet, text, scan];
+    if (mod === 'scan') return [scan, pdf, text];
+    return [scan, text, docx, pdf, sheet];
+  })();
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <StatusBar style="dark" />
-      <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: showTabs ? 0 : insets.bottom }}>{screen}</View>
-      {showTabs && <TabBar tab={navState.tab} bottom={insets.bottom} />}
+      <BlurTargetView ref={blurTarget} style={{ flex: 1, paddingTop: insets.top, paddingBottom: showTabs || fullBleed ? (fullBleed ? insets.bottom : 0) : insets.bottom, backgroundColor: C.bg }}>
+        {screen}
+      </BlurTargetView>
+      {showTabs && <GlassBar tab={navState.tab} bottom={insets.bottom} blurTarget={blurTarget} />}
+      <CreateMenu visible={navState.createOpen} actions={actions} />
+      <ModuleSwitcher visible={navState.switcherOpen} current={mod} />
       <Busy text={navState.busy} />
       {splash && (
         <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]}>
@@ -89,61 +123,57 @@ function Root() {
   );
 }
 
-function TabBar({ tab, bottom }: { tab: Tab; bottom: number }) {
+function GlassBar({ tab, bottom, blurTarget }: { tab: Tab; bottom: number; blurTarget: React.RefObject<React.ComponentRef<typeof View> | null> }) {
+  const mod = useNav().module;
+  const M = mod ? MODULES[mod] : MODULES.scan;
   const items: ({ key: Tab; label: string; Icon: typeof HomeIc } | null)[] = [
     { key: 'home', label: 'Domov', Icon: HomeIc },
-    { key: 'docs', label: 'Dokumenty', Icon: Folder },
+    { key: 'files', label: 'Súbory', Icon: Folder },
     null,
-    { key: 'tools', label: 'Nástroje', Icon: Wrench },
+    { key: 'search', label: 'Hľadať', Icon: Search },
     { key: 'settings', label: 'Nastavenia', Icon: SetIc },
   ];
   return (
-    <View style={[st.nav, { paddingBottom: bottom + 8 }]}>
-      {items.map((it, i) =>
-        it === null ? (
-          <Pressable key="plus" style={st.item} onPress={scanNew}>
-            <View style={st.plus}>
-              <Plus size={26} color={C.ink} strokeWidth={2.4} />
-            </View>
-            <T style={[st.label, { color: C.ink, marginTop: 4 }]}>Skenovať</T>
-          </Pressable>
-        ) : (
-          <Pressable key={it.key} style={st.item} onPress={() => nav.tab(it.key)}>
-            <it.Icon size={22} color={tab === it.key ? C.yd : C.mute} strokeWidth={1.8} />
-            <T style={[st.label, tab === it.key && { color: C.yd }]}>{it.label}</T>
-          </Pressable>
-        ),
-      )}
+    <View style={[st.wrap, { bottom: bottom + 12 }]} pointerEvents="box-none">
+      <View style={st.bar}>
+        <BlurView blurTarget={blurTarget} blurMethod="dimezisBlurViewSdk31Plus" intensity={60} tint="light" style={StyleSheet.absoluteFill} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.62)' }]} />
+        {items.map((it) =>
+          it === null ? (
+            <Pressable key="plus" onPress={() => nav.create(true)} style={({ pressed }) => [st.plus, { backgroundColor: M.color, shadowColor: M.color }, pressed && { transform: [{ scale: 0.94 }] }]}>
+              <Plus size={28} color={M.fg} strokeWidth={2.4} />
+            </Pressable>
+          ) : (
+            <Pressable key={it.key} style={[st.item, tab === it.key && { backgroundColor: M.color + '38' }]} onPress={() => nav.tab(it.key)}>
+              <it.Icon size={22} color={tab === it.key ? C.ink : '#6B7079'} strokeWidth={1.9} />
+              <T style={[st.label, tab === it.key && { color: C.ink }]}>{it.label}</T>
+            </Pressable>
+          ),
+        )}
+      </View>
     </View>
   );
 }
 
 const st = StyleSheet.create({
-  nav: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: '#fff',
-    borderTopWidth: 1,
-    borderTopColor: C.line,
+  wrap: { position: 'absolute', left: 14, right: 14 },
+  bar: {
+    height: 72,
+    borderRadius: 26,
+    overflow: 'hidden',
     flexDirection: 'row',
-    justifyContent: 'space-around',
-    paddingTop: 10,
-  },
-  item: { alignItems: 'center', gap: 4, width: 72 },
-  label: { fontFamily: F.sb, fontSize: 11, color: C.mute },
-  plus: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: C.y,
     alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: -30,
-    borderWidth: 4,
-    borderColor: '#fff',
-    elevation: 8,
-    shadowColor: C.y,
+    justifyContent: 'space-around',
+    paddingHorizontal: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.8)',
+    elevation: 12,
+    shadowColor: '#111',
+    shadowOpacity: 0.16,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
   },
+  item: { alignItems: 'center', gap: 3, width: 66, paddingVertical: 7, borderRadius: 18 },
+  label: { fontFamily: F.sb, fontSize: 10.5, color: '#6B7079' },
+  plus: { width: 58, height: 58, borderRadius: 20, alignItems: 'center', justifyContent: 'center', elevation: 8, shadowOpacity: 0.5, shadowRadius: 10, shadowOffset: { width: 0, height: 6 } },
 });

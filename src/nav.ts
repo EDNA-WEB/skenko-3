@@ -7,19 +7,46 @@ import { appendScans, createFromScans, importPdf, sharedPdfCopy } from './pdf';
 import { queueOcr } from './ocr';
 import { Doc, getSettings } from './store';
 
-export type Tab = 'home' | 'docs' | 'tools' | 'settings';
+import { ModuleKey } from './modules';
+
+export type Tab = 'home' | 'files' | 'search' | 'settings';
 export type Route =
   | { name: 'tabs' }
   | { name: 'editor'; id: string }
-  | { name: 'viewer'; id: string; page?: number; q?: string };
+  | { name: 'viewer'; id: string; page?: number; q?: string }
+  | { name: 'scanDocs' }
+  | { name: 'scanTools' }
+  | { name: 'textEditor'; id: string }
+  | { name: 'sheetEditor'; id: string };
 
-type State = { tab: Tab; stack: Route[]; busy: string | null; docsQuery: string; docsFolder: string | null; toolsDoc: string | null };
-let state: State = { tab: 'home', stack: [{ name: 'tabs' }], busy: null, docsQuery: '', docsFolder: null, toolsDoc: null };
+type State = {
+  module: ModuleKey | null;
+  tab: Tab;
+  stack: Route[];
+  busy: string | null;
+  docsQuery: string;
+  docsFolder: string | null;
+  toolsDoc: string | null;
+  createOpen: boolean;
+  switcherOpen: boolean;
+};
+let state: State = {
+  module: null,
+  tab: 'home',
+  stack: [{ name: 'tabs' }],
+  busy: null,
+  docsQuery: '',
+  docsFolder: null,
+  toolsDoc: null,
+  createOpen: false,
+  switcherOpen: false,
+};
 const ls = new Set<() => void>();
 const set = (p: Partial<State>) => {
   state = { ...state, ...p };
   ls.forEach((l) => l());
 };
+export const getNav = () => state;
 
 export function useNav() {
   return useSyncExternalStore(
@@ -32,10 +59,15 @@ export function useNav() {
 }
 
 export const nav = {
+  module: (m: ModuleKey | null) => set({ module: m, tab: 'home', stack: [{ name: 'tabs' }], switcherOpen: false, createOpen: false }),
   tab: (tab: Tab) => set({ tab, stack: [{ name: 'tabs' }] }),
-  push: (r: Route) => set({ stack: [...state.stack, r] }),
+  push: (r: Route) => set({ stack: [...state.stack, r], createOpen: false, switcherOpen: false }),
   replace: (r: Route) => set({ stack: [...state.stack.slice(0, -1), r] }),
   back: () => {
+    if (state.createOpen || state.switcherOpen) {
+      set({ createOpen: false, switcherOpen: false });
+      return true;
+    }
     if (state.stack.length > 1) {
       set({ stack: state.stack.slice(0, -1) });
       return true;
@@ -44,13 +76,22 @@ export const nav = {
       set({ tab: 'home' });
       return true;
     }
+    if (state.module) {
+      set({ module: null });
+      return true;
+    }
     return false;
   },
-  search: (q: string, folder: string | null = null) => set({ tab: 'docs', stack: [{ name: 'tabs' }], docsQuery: q, docsFolder: folder }),
+  search: (q: string, folder: string | null = null) =>
+    set({ module: 'scan', tab: 'home', stack: [{ name: 'tabs' }, { name: 'scanDocs' }], docsQuery: q, docsFolder: folder }),
   setDocsQuery: (q: string) => set({ docsQuery: q }),
   setDocsFolder: (f: string | null) => set({ docsFolder: f }),
   setToolsDoc: (id: string | null) => set({ toolsDoc: id }),
+  openTools: (id: string | null = null) =>
+    set({ module: 'scan', toolsDoc: id, tab: 'home', stack: [{ name: 'tabs' }, { name: 'scanTools' }] }),
   busy: (t: string | null) => set({ busy: t }),
+  create: (open: boolean) => set({ createOpen: open, switcherOpen: false }),
+  switcher: (open: boolean) => set({ switcherOpen: open, createOpen: false }),
 };
 
 export async function withBusy<T>(text: string, fn: () => Promise<T>): Promise<T | undefined> {

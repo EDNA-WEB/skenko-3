@@ -1,42 +1,35 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { FileDown, Folder, ScanLine, ScanText, Search, FolderOpen } from 'lucide-react-native';
+import { FileDown, Folder, ScanLine, ScanText, Search, FolderOpen, Wrench } from 'lucide-react-native';
+import { ModuleHeader } from '../components/modui';
 import { C, F } from '../theme';
 import { T, Thumb, Tag } from '../components/ui';
 import { formatSize, useStore } from '../store';
 import { importFlow, nav, scanNew } from '../nav';
 
-export default function Home() {
+export default function ScanHome() {
   const docs = useStore();
   const recent = [...docs].sort((a, b) => b.updated - a.updated).slice(0, 8);
   const total = docs.reduce((a, d) => a + d.size, 0);
   const [q, setQ] = React.useState('');
 
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: 120 }} keyboardShouldPersistTaps="handled">
-      <View style={st.top}>
-        <View style={st.lg}>
-          <ScanLine size={25} color={C.ink} strokeWidth={2} />
-        </View>
-        <View>
-          <T style={st.nm}>
-            SKENKO <T style={[st.nm, { color: C.y }]}>3</T>
-          </T>
-          <T style={st.hi}>Ahoj, vitaj späť!</T>
-        </View>
-      </View>
+    <ScrollView contentContainerStyle={{ paddingBottom: 130 }} keyboardShouldPersistTaps="handled">
+      <ModuleHeader m="scan" />
 
       <View style={st.search}>
         <Search size={18} color={C.mute} strokeWidth={2} />
         <TextInput
           value={q}
           onChangeText={setQ}
-          placeholder="Hľadať dokumenty, skeny, slová…"
+          placeholder="Hľadať v skenoch aj v rozpoznanom texte…"
           placeholderTextColor={C.mute}
           style={st.searchIn}
           returnKeyType="search"
           onSubmitEditing={() => {
-            nav.search(q.trim());
+            nav.setDocsQuery(q.trim());
+            nav.setDocsFolder(null);
+            nav.push({ name: 'scanDocs' });
             setQ('');
           }}
         />
@@ -51,18 +44,18 @@ export default function Home() {
             const d = await importFlow();
             if (d) {
               nav.setToolsDoc(d.id);
-              nav.tab('tools');
+              nav.push({ name: 'scanTools' });
             }
           }}
         />
-        <Quick icon={<ScanText size={30} color={C.ink} strokeWidth={1.6} />} label="OCR text" onPress={() => nav.search('', 'ocr')} />
-        <Quick icon={<Folder size={30} color={C.ink} strokeWidth={1.6} />} label="Smart priečinky" onPress={() => nav.search('', 'folders')} />
+        <Quick icon={<Wrench size={28} color={C.ink} strokeWidth={1.6} />} label="Nástroje PDF" onPress={() => { nav.setToolsDoc(null); nav.push({ name: 'scanTools' }); }} />
+        <Quick icon={<Folder size={30} color={C.ink} strokeWidth={1.6} />} label="Smart priečinky" onPress={() => { nav.setDocsQuery(''); nav.setDocsFolder('folders'); nav.push({ name: 'scanDocs' }); }} />
       </View>
 
       <View style={st.sh}>
         <T style={{ fontFamily: F.b, fontSize: 16 }}>Nedávne dokumenty</T>
         {docs.length > 0 && (
-          <Pressable onPress={() => nav.tab('docs')} hitSlop={10}>
+          <Pressable onPress={() => { nav.setDocsQuery(''); nav.setDocsFolder(null); nav.push({ name: 'scanDocs' }); }} hitSlop={10}>
             <T style={{ fontFamily: F.sb, fontSize: 13, color: '#5a6b8c' }}>Zobraziť všetko</T>
           </Pressable>
         )}
@@ -110,7 +103,7 @@ export default function Home() {
             {docs.length} {docs.length === 1 ? 'dokument' : docs.length >= 2 && docs.length <= 4 ? 'dokumenty' : 'dokumentov'} · {formatSize(total)}
           </T>
         </View>
-        <Pressable style={st.mini} onPress={() => nav.tab('docs')}>
+        <Pressable style={st.mini} onPress={() => { nav.setDocsQuery(''); nav.setDocsFolder(null); nav.push({ name: 'scanDocs' }); }}>
           <T style={{ fontFamily: F.b, fontSize: 12, color: '#5a4a00' }}>Otvoriť</T>
         </Pressable>
       </View>

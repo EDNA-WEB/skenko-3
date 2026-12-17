@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Folder, Search, X, FileText } from 'lucide-react-native';
 import { C, F } from '../theme';
-import { DocRow, Empty, T } from '../components/ui';
+import { DocRow, Empty, Header, T } from '../components/ui';
 import { Doc, FOLDERS, docText, folderOf, norm, useStore } from '../store';
 import { nav, useNav } from '../nav';
 
@@ -57,9 +57,7 @@ export default function Docs() {
 
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
-        <T style={{ fontFamily: F.xb, fontSize: 26, letterSpacing: -0.4 }}>{folderName ?? 'Dokumenty'}</T>
-      </View>
+      <Header title={folderName ?? 'Skenované dokumenty'} sub="SKENKO Scan" onBack={nav.back} />
       <View style={st.search}>
         <Search size={18} color={C.mute} strokeWidth={2} />
         <TextInput
@@ -89,7 +87,7 @@ export default function Docs() {
       </View>
 
       {folder === 'folders' && !nq ? (
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 120, gap: 10 }}>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40, gap: 10 }}>
           <T style={{ color: C.mute, fontSize: 13, marginBottom: 4 }}>
             Dokumenty sa do priečinkov triedia samy podľa rozpoznaného textu.
           </T>
@@ -107,7 +105,7 @@ export default function Docs() {
           })}
         </ScrollView>
       ) : (
-        <ScrollView contentContainerStyle={{ paddingBottom: 120 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
           {!!nq && (
             <T style={{ marginHorizontal: 20, marginBottom: 10, color: C.mute, fontFamily: F.sb, fontSize: 13 }}>
               „{q.trim()}“ · {list.length} {list.length === 1 ? 'dokument' : list.length >= 2 && list.length <= 4 ? 'dokumenty' : 'dokumentov'}

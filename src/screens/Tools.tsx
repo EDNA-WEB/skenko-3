@@ -20,11 +20,9 @@ export default function Tools() {
   if (!d) {
     const sorted = [...docs].sort((a, b) => b.updated - a.updated);
     return (
-      <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
-        <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
-          <T style={{ fontFamily: F.xb, fontSize: 26, letterSpacing: -0.4 }}>Nástroje PDF</T>
-          <T style={{ color: C.mute, marginTop: 4 }}>Vyber PDF, ktoré chceš upraviť.</T>
-        </View>
+      <View style={{ flex: 1 }}>
+      <Header title="Nástroje PDF" sub="Vyber PDF, ktoré chceš upraviť" onBack={nav.back} />
+      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
         <Pressable
           style={st.importBox}
           onPress={async () => {
@@ -45,6 +43,7 @@ export default function Tools() {
           <DocRow key={x.id} d={x} onPress={() => nav.setToolsDoc(x.id)} />
         ))}
       </ScrollView>
+      </View>
     );
   }
 
@@ -59,7 +58,7 @@ export default function Tools() {
   return (
     <View style={{ flex: 1 }}>
       <Header title="Nástroje PDF" sub="Upraviť existujúce PDF" onBack={() => nav.setToolsDoc(null)} onMore={() => sharePdf(d)} />
-      <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
         <View style={st.file}>
           <View style={st.pdf}>
             <T style={{ color: '#fff', fontFamily: F.xb, fontSize: 11 }}>PDF</T>

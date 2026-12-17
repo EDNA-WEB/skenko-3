@@ -3,6 +3,7 @@ import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Tex
 import * as Clipboard from 'expo-clipboard';
 import * as Sharing from 'expo-sharing';
 import PdfThumbnail from 'react-native-pdf-thumbnail';
+import { File } from 'expo-file-system';
 import { ChevronDown, ChevronUp, Copy, FileText, FileType, Search, Share2, X, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { C, F } from '../theme';
 import { Header, T } from '../components/ui';
@@ -29,12 +30,22 @@ export default function Viewer({ id, page = 0, q: q0 = '' }: { id: string; page?
   useEffect(() => {
     if (!d) return;
     let on = true;
+    let made: string | null = null;
     setHi(null);
     PdfThumbnail.generate(pdfFile(id).uri, pi, { maxWidth: 1400, quality: 85 })
-      .then((r) => on && setHi({ uri: r.uri, w: r.width, h: r.height }))
+      .then((r) => {
+        made = r.uri;
+        if (on) setHi({ uri: r.uri, w: r.width, h: r.height });
+      })
       .catch(() => {});
     return () => {
       on = false;
+      // náhľad vo vysokom rozlíšení netreba držať v pamäti telefónu
+      setTimeout(() => {
+        try {
+          if (made) new File(made).delete();
+        } catch {}
+      }, 1500);
     };
   }, [id, pi, p?.thumb]);
 

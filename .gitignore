@@ -43,3 +43,4 @@ yarn-error.*
 # generované pri builde
 /android
 /ios
+editors/*/dist

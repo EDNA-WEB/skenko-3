@@ -5,18 +5,20 @@ import Constants from 'expo-constants';
 import { C, F } from '../theme';
 import { T } from '../components/ui';
 import { deleteAll, formatSize, setSettings, useSettings, useStore } from '../store';
+import { deleteAllOffice, useOffice } from '../files';
 
 export default function Settings() {
   const s = useSettings();
   const docs = useStore();
-  const total = docs.reduce((a, d) => a + d.size, 0);
+  const office = useOffice();
+  const total = docs.reduce((a, d) => a + d.size, 0) + office.reduce((a, f) => a + f.size, 0);
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
+    <ScrollView contentContainerStyle={{ paddingBottom: 130 }}>
       <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 6 }}>
         <T style={{ fontFamily: F.xb, fontSize: 26, letterSpacing: -0.4 }}>Nastavenia</T>
       </View>
 
-      <T style={st.lab}>Rozpoznávanie textu</T>
+      <T style={st.lab}>SKENKO Scan – rozpoznávanie textu</T>
       <Row
         t="Rozpoznať text automaticky"
         s="Po každom skenovaní sa text prečíta sám (offline, v telefóne)."
@@ -29,16 +31,16 @@ export default function Settings() {
       />
 
       <T style={st.lab}>Úložisko</T>
-      <Row t="Dokumenty v telefóne" s={`${docs.length} · ${formatSize(total)}`} />
+      <Row t="Dokumenty v telefóne" s={`${docs.length} skenov · ${office.filter((f) => f.kind === 'text').length} textových dokumentov · ${formatSize(total)}`} />
       <Pressable
         onPress={() =>
-          Alert.alert('Zmazať všetky dokumenty?', 'Táto akcia sa nedá vrátiť.', [
+          Alert.alert('Zmazať všetky súbory?', 'Zmažú sa skeny, dokumenty aj tabuľky. Táto akcia sa nedá vrátiť.', [
             { text: 'Nie' },
-            { text: 'Zmazať všetko', style: 'destructive', onPress: deleteAll },
+            { text: 'Zmazať všetko', style: 'destructive', onPress: () => { deleteAll(); deleteAllOffice(); } },
           ])
         }
       >
-        <Row t="Zmazať všetky dokumenty" danger />
+        <Row t="Zmazať všetky súbory" danger />
       </Pressable>
 
       <View style={st.about}>
@@ -51,7 +53,7 @@ export default function Settings() {
         <T style={{ color: C.mute, marginTop: 4 }}>Verzia {Constants.expoConfig?.version ?? '1.0.0'}</T>
         <T style={{ color: C.mute, marginTop: 14, fontFamily: F.sb }}>Developed by Matúš Bereš</T>
         <T style={{ color: C.mute, marginTop: 6, fontSize: 12, textAlign: 'center' }}>
-          Bez registrácie a bez reklám. Všetko ostáva iba v tvojom telefóne.
+          Scan · Text · Sheets{'\n'}Bez registrácie a bez reklám. Všetko ostáva iba v tvojom telefóne.
         </T>
       </View>
     </ScrollView>

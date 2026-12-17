@@ -127,7 +127,7 @@ export default function Editor({ id }: { id: string }) {
         title={d.name}
         items={[
           { label: 'Premenovať', icon: <Pencil size={20} color={C.ink} />, onPress: () => setRename(true) },
-          { label: 'Nástroje PDF', icon: <Wrench size={20} color={C.ink} />, onPress: () => { nav.setToolsDoc(id); nav.tab('tools'); } },
+          { label: 'Nástroje PDF', icon: <Wrench size={20} color={C.ink} />, onPress: () => { nav.setToolsDoc(id); nav.push({ name: 'scanTools' }); } },
           { label: 'Rozpoznať text znova', icon: <ScanText size={20} color={C.ink} />, onPress: () => { patchDoc(id, { pages: getDoc(id)!.pages.map((p) => ({ thumb: p.thumb, layer: p.layer })) }); queueOcr(id); } },
           { label: 'Uložiť kópiu', icon: <Copy size={20} color={C.ink} />, onPress: () => run('Kopírujem…', () => duplicateDoc(id, `${d.name} (kópia)`)) },
           {
