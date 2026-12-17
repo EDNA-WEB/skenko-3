@@ -1,0 +1,1 @@
+{"name":"skenko-sheets-editor","private":true,"type":"module","scripts":{"build":"vite build"},"dependencies":{"@formulajs/formulajs":"^4.6.1","chart.js":"^4.6.3","exceljs":"^4.4.0","fast-formula-parser":"^1.0.19"},"devDependencies":{"typescript":"^7.0.2","vite":"^8.4.4","vite-plugin-singlefile":"^2.3.4"}}

@@ -31,7 +31,7 @@ export default function Settings() {
       />
 
       <T style={st.lab}>Úložisko</T>
-      <Row t="Dokumenty v telefóne" s={`${docs.length} skenov · ${office.filter((f) => f.kind === 'text').length} textových dokumentov · ${formatSize(total)}`} />
+      <Row t="Dokumenty v telefóne" s={`${docs.length} skenov · ${office.filter((f) => f.kind === 'text').length} dokumentov · ${office.filter((f) => f.kind === 'sheets').length} tabuliek · ${formatSize(total)}`} />
       <Pressable
         onPress={() =>
           Alert.alert('Zmazať všetky súbory?', 'Zmažú sa skeny, dokumenty aj tabuľky. Táto akcia sa nedá vrátiť.', [

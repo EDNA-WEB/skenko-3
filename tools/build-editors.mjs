@@ -1,7 +1,7 @@
 // Zostaví webové editory a vloží ich do appky ako reťazce (spustiť: node tools/build-editors.mjs)
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
-for (const [dir, out] of [['editors/text', 'src/web/textEditorHtml.ts']]) {
+for (const [dir, out] of [['editors/text', 'src/web/textEditorHtml.ts'], ['editors/sheets', 'src/web/sheetsEditorHtml.ts']]) {
   if (!fs.existsSync(dir)) continue;
   execSync('npx vite build', { cwd: dir, stdio: 'inherit' });
   const html = fs.readFileSync(`${dir}/dist/index.html`, 'utf8');

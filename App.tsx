@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, BackHandler, Pressable, StyleSheet, View, Alert } from 'react-native';
+import { Animated, BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
@@ -24,7 +24,7 @@ import Settings from './src/screens/Settings';
 import Files from './src/screens/Files';
 import TextHome, { importDocx, newTextDoc } from './src/screens/TextHome';
 import TextEditor from './src/screens/TextEditor';
-import SheetsHome from './src/screens/SheetsHome';
+import SheetsHome, { importSheet, newSheetFile } from './src/screens/SheetsHome';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -80,7 +80,7 @@ function Root() {
   else if (top.name === 'scanDocs') screen = <Docs />;
   else if (top.name === 'scanTools') screen = <Tools />;
   else if (top.name === 'textEditor') screen = <TextEditor key={top.id} id={top.id} />;
-  else if (top.name === 'sheetEditor') screen = <SheetsHome />;
+  else if (top.name === 'sheetEditor') screen = <TextEditor key={top.id} id={top.id} kind="sheets" />;
   else if (navState.tab === 'files') screen = <Files />;
   else if (navState.tab === 'search') screen = <Files search />;
   else if (navState.tab === 'settings') screen = <Settings />;
@@ -90,18 +90,19 @@ function Root() {
   else screen = <Hub />;
 
   const showTabs = top.name === 'tabs';
-  const fullBleed = top.name === 'textEditor';
+  const fullBleed = top.name === 'textEditor' || top.name === 'sheetEditor';
 
   const actions: CreateAction[] = (() => {
     const scan: CreateAction = { key: 'scan', m: 'scan', label: 'Skenovať dokument', sub: 'kamera nájde okraje papiera sama', icon: createIcons.scan(), onPress: () => { nav.module('scan'); scanNew(); } };
     const text: CreateAction = { key: 'text', m: 'text', label: 'Nový textový dokument', sub: 'píš a formátuj ako vo Worde', icon: createIcons.text(), onPress: () => { nav.module('text'); newTextDoc(); } };
     const docx: CreateAction = { key: 'docx', m: 'text', label: 'Otvoriť Word dokument', sub: '.docx alebo .txt z telefónu', icon: createIcons.import(), onPress: () => { nav.module('text'); importDocx(); } };
     const pdf: CreateAction = { key: 'pdf', m: 'scan', label: 'Otvoriť PDF', sub: 'upraviť, zlúčiť, rozpoznať text', icon: createIcons.import(), onPress: async () => { nav.module('scan'); const d = await importFlow(); if (d) { nav.setToolsDoc(d.id); nav.push({ name: 'scanTools' }); } } };
-    const sheet: CreateAction = { key: 'sheet', m: 'sheets', label: 'Nová tabuľka', sub: 'SKENKO Sheets – pripravuje sa', icon: createIcons.sheet(), onPress: () => { nav.module('sheets'); Alert.alert('SKENKO Sheets', 'Tabuľkový modul príde v najbližšej aktualizácii.'); } };
+    const sheet: CreateAction = { key: 'sheet', m: 'sheets', label: 'Nová tabuľka', sub: 'vzorce, grafy, formátovanie ako v Exceli', icon: createIcons.sheet(), onPress: () => { nav.module('sheets'); newSheetFile(); } };
+    const xlsx: CreateAction = { key: 'xlsx', m: 'sheets', label: 'Otvoriť tabuľku Excel', sub: '.xlsx alebo .csv z telefónu', icon: createIcons.import(), onPress: () => { nav.module('sheets'); importSheet(); } };
     if (mod === 'text') return [text, docx, scan];
-    if (mod === 'sheets') return [sheet, text, scan];
+    if (mod === 'sheets') return [sheet, xlsx, text, scan];
     if (mod === 'scan') return [scan, pdf, text];
-    return [scan, text, docx, pdf, sheet];
+    return [scan, text, sheet, docx, xlsx, pdf];
   })();
 
   return (

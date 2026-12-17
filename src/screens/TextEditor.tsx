@@ -10,7 +10,8 @@ import { File, Paths } from 'expo-file-system';
 import { PDFDocument, degrees, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { Asset } from 'expo-asset';
-import html from '../web/textEditorHtml';
+import textHtml from '../web/textEditorHtml';
+import sheetsHtml from '../web/sheetsEditorHtml';
 import { ensureDocFonts, embeddedFontCss } from '../docfonts';
 import { getOfficeFile, readContent, renameOffice, writeContent } from '../files';
 import { getDocs } from '../store';
@@ -19,7 +20,8 @@ import { safeName } from '../pdf';
 import { ActionSheet, SheetItem } from '../components/ui';
 import { C } from '../theme';
 
-export default function TextEditor({ id }: { id: string }) {
+export default function TextEditor({ id, kind = 'text' }: { id: string; kind?: 'text' | 'sheets' }) {
+  const html = kind === 'sheets' ? sheetsHtml : textHtml;
   const web = useRef<any>(null);
   const [base, setBase] = useState<string | null>(null);
   const [scanPick, setScanPick] = useState<SheetItem[] | null>(null);
@@ -43,11 +45,13 @@ export default function TextEditor({ id }: { id: string }) {
     switch (m.type) {
       case 'ready': {
         const c: any = (await readContent(id)) ?? {};
-        send({ type: 'load', name: f?.name ?? 'Dokument', doc: c.doc, html: c.html, docxB64: c.docxB64, page: c.page, isNew: !!c.isNew });
+        if (kind === 'sheets') send({ type: 'load', name: f?.name ?? 'Tabuľka', wb: c.wb, template: c.template, xlsxB64: c.xlsxB64, csv: c.csv });
+        else send({ type: 'load', name: f?.name ?? 'Dokument', doc: c.doc, html: c.html, docxB64: c.docxB64, page: c.page, isNew: !!c.isNew });
         break;
       }
       case 'save':
-        writeContent(id, { doc: m.doc, page: m.page }, { preview: m.preview, words: m.words, pages: m.pages });
+        if (kind === 'sheets') writeContent(id, { wb: m.wb }, { preview: m.preview, sheets: m.sheets });
+        else writeContent(id, { doc: m.doc, page: m.page }, { preview: m.preview, words: m.words, pages: m.pages });
         break;
       case 'back':
         nav.back();
@@ -57,7 +61,9 @@ export default function TextEditor({ id }: { id: string }) {
         break;
       case 'export':
         if (m.format === 'docx') await shareBase64(m.b64, `${safeName(m.name)}.docx`, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+        else if (m.format === 'xlsx') await shareBase64(m.b64, `${safeName(m.name)}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         else if (m.format === 'txt') await shareText(m.text, `${safeName(m.name)}.txt`);
+        else if (m.format === 'csv') await shareText(m.text, `${safeName(m.name)}.csv`, 'text/csv');
         else if (m.format === 'pdf') await withBusy('Vytváram PDF…', () => makePdf(m, false));
         break;
       case 'print':
@@ -77,12 +83,12 @@ export default function TextEditor({ id }: { id: string }) {
     out.write(b64, { encoding: 'base64' });
     await Sharing.shareAsync(out.uri, { mimeType: mime, dialogTitle: name });
   }
-  async function shareText(text: string, name: string) {
+  async function shareText(text: string, name: string, mime = 'text/plain') {
     const out = new File(Paths.cache, name);
     if (out.exists) out.delete();
     out.create();
     out.write(text);
-    await Sharing.shareAsync(out.uri, { mimeType: 'text/plain', dialogTitle: name });
+    await Sharing.shareAsync(out.uri, { mimeType: mime, dialogTitle: name });
   }
 
   async function makePdf(m: any, printOnly: boolean) {
