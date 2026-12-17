@@ -25,7 +25,18 @@ let FONT_BASE = (window as any).__FONT_BASE ?? './fonts/';
 let page: PageSettings = defaultPage();
 let docName = 'Dokument';
 let userZoom = 1;
-let mobileView = false;
+let mobileView = (() => {
+  try {
+    return localStorage.getItem('skenko-view') !== 'page';
+  } catch {
+    return true;
+  }
+})();
+function rememberView() {
+  try {
+    localStorage.setItem('skenko-view', mobileView ? 'mobile' : 'page');
+  } catch {}
+}
 let showRuler = true;
 let showMarks = false;
 let spell = false;
@@ -54,7 +65,7 @@ document.getElementById('app')!.innerHTML = `
 </div>
 <div id="ruler"></div>
 <div id="scroller"><div id="zoomwrap"><div id="paper"><div class="hdrtxt"></div><div class="wm"></div><div id="editor"></div><div class="ftrtxt"></div></div></div></div>
-<div id="pageinfo"></div>
+<button id="pageinfo" data-a="toggleView"></button>
 <div id="ctx"></div>
 <div id="ribbon">
   <div id="tabs"></div>
@@ -74,6 +85,8 @@ function loadFonts() {
   fontStyle.textContent = fontFaceCss(FONT_BASE);
 }
 loadFonts();
+document.body.classList.toggle('mobile', mobileView);
+document.body.classList.add('collapsed');
 
 // ---------------- editor ----------------
 const ImageX = Image.extend({
@@ -157,8 +170,10 @@ function fitZoom() {
   const wrap = $('#zoomwrap');
   if (mobileView) {
     (wrap.style as any).zoom = '';
+    ($('#editor').style as any).zoom = userZoom === 1 ? '' : String(userZoom);
     return;
   }
+  ($('#editor').style as any).zoom = '';
   const { w } = pageDims();
   const fit = (window.innerWidth - 24) / w;
   (wrap.style as any).zoom = String(fit * userZoom);
@@ -192,7 +207,7 @@ function markPages() {
   const paper = $('#paper');
   paper.querySelectorAll('.pgline').forEach((n) => n.remove());
   if (mobileView) {
-    $('#pageinfo').textContent = `${editor.storage.characterCount.words()} slov`;
+    $('#pageinfo').innerHTML = `${I('page', 13, 2.2, '#fff')} Zobraziť stranu`;
     return;
   }
   const { h } = pageDims();
@@ -209,7 +224,7 @@ function markPages() {
     paper.appendChild(d);
   }
   pageCount = n;
-  $('#pageinfo').textContent = `${n} ${n === 1 ? 'strana' : n < 5 ? 'strany' : 'strán'} · ${Math.round(userZoom * 100)} %`;
+  $('#pageinfo').innerHTML = `${n} ${n === 1 ? 'strana' : n < 5 ? 'strany' : 'strán'} · ${I('phone', 13, 2.2, '#fff')} Mobilné`;
 }
 let pageCount = 1;
 window.addEventListener('resize', () => {
@@ -1208,8 +1223,9 @@ function act(a: string, el: HTMLElement) {
     case 'fclose': $('#findbar').classList.remove('on'); $<HTMLInputElement>('#fq').value = ''; return setSearch({ q: '' });
     case 'frep': return replaceCur(false);
     case 'frepall': return replaceCur(true);
-    case 'viewPage': mobileView = false; document.body.classList.remove('mobile'); applyPage(); return renderBody();
-    case 'viewMobile': mobileView = true; document.body.classList.add('mobile'); applyPage(); return renderBody();
+    case 'viewPage': mobileView = false; rememberView(); document.body.classList.remove('mobile'); applyPage(); toast('Zobrazenie strany – priblíž si text lupou alebo prstami'); return renderBody();
+    case 'viewMobile': mobileView = true; rememberView(); document.body.classList.add('mobile'); applyPage(); return renderBody();
+    case 'toggleView': mobileView = !mobileView; rememberView(); document.body.classList.toggle('mobile', mobileView); applyPage(); return tab === 'view' ? renderBody() : refresh();
     case 'ruler': showRuler = !showRuler; drawRuler(); return renderBody();
     case 'navigation': return navigation();
   }
@@ -1218,8 +1234,9 @@ document.addEventListener('click', (e) => {
   const t = e.target as HTMLElement;
   const tb = t.closest('[data-tab]') as HTMLElement;
   if (tb) {
+    const same = tab === tb.dataset.tab && !document.body.classList.contains('collapsed');
     tab = tb.dataset.tab!;
-    document.body.classList.remove('collapsed');
+    document.body.classList.toggle('collapsed', same);
     renderTabs();
     renderBody();
     return;

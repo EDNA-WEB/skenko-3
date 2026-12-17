@@ -35,15 +35,21 @@ svg{display:block}
 #scroller{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:14px 0 30px;position:relative}
 #zoomwrap{margin:0 auto;width:max-content}
 #paper{background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.12);position:relative;min-height:200px}
-.mobile #paper{width:auto!important;min-height:calc(100vh - 200px)}
+.mobile #paper{width:auto!important;min-height:calc(100vh - 230px);padding:20px 18px 40px!important;border-radius:14px;box-shadow:0 1px 6px rgba(0,0,0,.08)}
+.mobile #scroller{padding:10px 0 30px}
+.mobile .ProseMirror .tableWrapper{overflow-x:auto}
+.mobile .ProseMirror table{min-width:100%;width:max-content;max-width:none}
+.mobile #paper .wm span{font-size:44pt}
 .mobile #zoomwrap{width:auto;margin:0 10px;zoom:1!important}
+.mobile #ruler{display:none}
 #paper .hdrtxt,#paper .ftrtxt{position:absolute;left:0;right:0;font-size:9pt;color:#6B7079;white-space:pre-wrap}
 #paper .hdrtxt{text-align:right}#paper .ftrtxt{text-align:center}
 #paper .wm{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;overflow:hidden}
 #paper .wm span{font:700 64pt Calibri,sans-serif;color:rgba(150,150,150,.18);transform:rotate(-40deg);white-space:nowrap}
 .pgline{position:absolute;left:-10px;right:-10px;border-top:2px dashed #C5CBD3;pointer-events:none}
 .pgline b{position:absolute;right:12px;top:-10px;background:var(--bg);color:#8A8F98;font:600 10px var(--ui);padding:2px 8px;border-radius:9px}
-#pageinfo{position:fixed;right:14px;background:rgba(17,17,17,.72);color:#fff;font-size:11px;font-weight:700;padding:5px 10px;border-radius:12px;pointer-events:none;z-index:3;transition:opacity .3s}
+#pageinfo{position:fixed;right:14px;background:rgba(17,17,17,.72);color:#fff;font-size:11.5px;font-weight:700;padding:6px 11px;border-radius:14px;z-index:3;display:flex;gap:5px;align-items:center}
+.kb #pageinfo{display:none}
 /* obsah dokumentu */
 .ProseMirror{outline:0;font-family:Calibri,sans-serif;font-size:11pt;line-height:1.15;color:#111;word-wrap:break-word;white-space:pre-wrap;caret-color:var(--acc)}
 .ProseMirror p{margin:0 0 8pt}
