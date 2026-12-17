@@ -1,4 +1,4 @@
-import TextRecognition from '@react-native-ml-kit/text-recognition';
+import { recognize } from '../modules/skenko-native';
 import PdfThumbnail from 'react-native-pdf-thumbnail';
 import { File } from 'expo-file-system';
 import { Word, getDoc, getSettings, patchDoc, pdfFile } from './store';
@@ -42,7 +42,7 @@ async function ocrDoc(id: string) {
     if (!d || !d.pages[i] || d.pages[i].text !== undefined) continue;
     const rev = d.updated;
     const img = await PdfThumbnail.generate(pdfFile(id).uri, i, { maxWidth: 2000, quality: 92 });
-    const res = await TextRecognition.recognize(img.uri);
+    const res = await recognize(img.uri);
     try {
       new File(img.uri).delete();
     } catch {}
@@ -50,14 +50,10 @@ async function ocrDoc(id: string) {
     for (const b of res.blocks)
       for (const l of b.lines)
         for (const e of l.elements) {
-          if (!e.frame) continue;
-          words.push({
-            t: e.text,
-            x: e.frame.left / img.width,
-            y: e.frame.top / img.height,
-            w: e.frame.width / img.width,
-            h: e.frame.height / img.height,
-          });
+          if (!e.width) continue;
+          const W = res.width || img.width;
+          const H = res.height || img.height;
+          words.push({ t: e.text, x: e.left / W, y: e.top / H, w: e.width / W, h: e.height / H });
         }
     const text = res.blocks.map((b) => b.text).join('\n\n');
     const cur = getDoc(id);

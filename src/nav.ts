@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { Alert } from 'react-native';
-import DocumentScanner, { ResponseType, ScanDocumentResponseStatus } from 'react-native-document-scanner-plugin';
+import { scan as nativeScan } from '../modules/skenko-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Sharing from 'expo-sharing';
 import { appendScans, createFromScans, importPdf, sharedPdfCopy } from './pdf';
@@ -108,9 +108,9 @@ export async function withBusy<T>(text: string, fn: () => Promise<T>): Promise<T
 
 async function scan(): Promise<string[] | null> {
   try {
-    const r = await DocumentScanner.scanDocument({ croppedImageQuality: 88, responseType: ResponseType.ImageFilePath });
-    if (r.status === ScanDocumentResponseStatus.Cancel || !r.scannedImages?.length) return null;
-    return r.scannedImages.map((u) => (u.startsWith('file://') ? u : 'file://' + u));
+    const r = await nativeScan(0, true);
+    if (r.status !== 'success' || !r.images?.length) return null;
+    return r.images.map((u) => (u.startsWith('file://') || u.startsWith('content://') ? u : 'file://' + u));
   } catch (e: any) {
     Alert.alert('Skener sa nepodarilo spustiť', String(e?.message ?? e));
     return null;
