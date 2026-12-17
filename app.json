@@ -1,25 +1,40 @@
 {
   "expo": {
-    "name": "skenko",
-    "slug": "skenko",
+    "name": "SKENKO 3",
+    "slug": "skenko-3",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "ios": {
-      "supportsTablet": true
-    },
+    "backgroundColor": "#FFFFFF",
     "android": {
+      "package": "sk.matusberes.skenko",
+      "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#FFCC1A",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "blockedPermissions": ["android.permission.RECORD_AUDIO"]
     },
-    "web": {
-      "favicon": "./assets/favicon.png"
-    }
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "sk.matusberes.skenko"
+    },
+    "plugins": [
+      "expo-sharing",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FFCC1A",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 132
+        }
+      ],
+      "expo-font",
+      "expo-asset"
+    ]
   }
 }
