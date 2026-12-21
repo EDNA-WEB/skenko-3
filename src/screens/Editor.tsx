@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { ChevronLeft, ChevronRight, Plus, RotateCw, Save, ScanText, Share2, Trash2, Pencil, Wrench, Copy } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, Plus, RotateCw, Save, ScanText, Share2, Trash2, Pencil, Wrench, Copy, Signature } from 'lucide-react-native';
+import { MODULES } from '../modules';
 import { Directory } from 'expo-file-system';
 import { C, F } from '../theme';
 import { ActionSheet, Btn, Header, PromptModal, T, Thumb, Empty } from '../components/ui';
@@ -126,8 +127,9 @@ export default function Editor({ id }: { id: string }) {
         onClose={() => setMore(false)}
         title={d.name}
         items={[
+          { label: 'Podpísať a upraviť v SKENKO PDF', icon: <Signature size={20} color={MODULES.pdf.color} />, onPress: () => nav.push({ name: 'pdfEditor', id }) },
           { label: 'Premenovať', icon: <Pencil size={20} color={C.ink} />, onPress: () => setRename(true) },
-          { label: 'Nástroje PDF', icon: <Wrench size={20} color={C.ink} />, onPress: () => { nav.setToolsDoc(id); nav.push({ name: 'scanTools' }); } },
+          { label: 'Strany a nástroje', icon: <Wrench size={20} color={C.ink} />, onPress: () => { nav.setToolsDoc(id); nav.push({ name: 'scanTools' }); } },
           { label: 'Rozpoznať text znova', icon: <ScanText size={20} color={C.ink} />, onPress: () => { patchDoc(id, { pages: getDoc(id)!.pages.map((p) => ({ thumb: p.thumb, layer: p.layer })) }); queueOcr(id); } },
           { label: 'Uložiť kópiu', icon: <Copy size={20} color={C.ink} />, onPress: () => run('Kopírujem…', () => duplicateDoc(id, `${d.name} (kópia)`)) },
           {

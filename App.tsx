@@ -12,7 +12,7 @@ import { CreateAction, CreateMenu, ModuleSwitcher, createIcons } from './src/com
 import { loadStore } from './src/store';
 import { loadOffice } from './src/files';
 import { MODULES } from './src/modules';
-import { Tab, importFlow, nav, scanNew, useNav } from './src/nav';
+import { Tab, nav, scanNew, useNav } from './src/nav';
 import Splash from './src/screens/Splash';
 import Hub from './src/screens/Hub';
 import ScanHome from './src/screens/ScanHome';
@@ -24,6 +24,8 @@ import Settings from './src/screens/Settings';
 import Files from './src/screens/Files';
 import TextHome, { importDocx, newTextDoc } from './src/screens/TextHome';
 import TextEditor from './src/screens/TextEditor';
+import PdfHome, { openPdfFlow } from './src/screens/PdfHome';
+import PdfEditor from './src/screens/PdfEditor';
 import SheetsHome, { importSheet, newSheetFile } from './src/screens/SheetsHome';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -80,6 +82,7 @@ function Root() {
   else if (top.name === 'scanDocs') screen = <Docs />;
   else if (top.name === 'scanTools') screen = <Tools />;
   else if (top.name === 'textEditor') screen = <TextEditor key={top.id} id={top.id} />;
+  else if (top.name === 'pdfEditor') screen = <PdfEditor key={top.id} id={top.id} tool={top.tool} />;
   else if (top.name === 'sheetEditor') screen = <TextEditor key={top.id} id={top.id} kind="sheets" />;
   else if (navState.tab === 'files') screen = <Files />;
   else if (navState.tab === 'search') screen = <Files search />;
@@ -87,22 +90,25 @@ function Root() {
   else if (mod === 'scan') screen = <ScanHome />;
   else if (mod === 'text') screen = <TextHome />;
   else if (mod === 'sheets') screen = <SheetsHome />;
+  else if (mod === 'pdf') screen = <PdfHome />;
   else screen = <Hub />;
 
   const showTabs = top.name === 'tabs';
-  const fullBleed = top.name === 'textEditor' || top.name === 'sheetEditor';
+  const fullBleed = top.name === 'textEditor' || top.name === 'sheetEditor' || top.name === 'pdfEditor';
 
   const actions: CreateAction[] = (() => {
     const scan: CreateAction = { key: 'scan', m: 'scan', label: 'Skenovať dokument', sub: 'kamera nájde okraje papiera sama', icon: createIcons.scan(), onPress: () => { nav.module('scan'); scanNew(); } };
     const text: CreateAction = { key: 'text', m: 'text', label: 'Nový textový dokument', sub: 'píš a formátuj ako vo Worde', icon: createIcons.text(), onPress: () => { nav.module('text'); newTextDoc(); } };
     const docx: CreateAction = { key: 'docx', m: 'text', label: 'Otvoriť Word dokument', sub: '.docx alebo .txt z telefónu', icon: createIcons.import(), onPress: () => { nav.module('text'); importDocx(); } };
-    const pdf: CreateAction = { key: 'pdf', m: 'scan', label: 'Otvoriť PDF', sub: 'upraviť, zlúčiť, rozpoznať text', icon: createIcons.import(), onPress: async () => { nav.module('scan'); const d = await importFlow(); if (d) { nav.setToolsDoc(d.id); nav.push({ name: 'scanTools' }); } } };
+    const pdf: CreateAction = { key: 'pdf', m: 'pdf', label: 'Otvoriť PDF', sub: 'čítať, podpísať, upraviť, vyplniť', icon: createIcons.import(), onPress: () => { nav.module('pdf'); openPdfFlow(); } };
+    const sign: CreateAction = { key: 'sign', m: 'pdf', label: 'Podpísať PDF', sub: 'podpis prstom priamo do PDF', icon: createIcons.sign(), onPress: () => { nav.module('pdf'); openPdfFlow('sign'); } };
     const sheet: CreateAction = { key: 'sheet', m: 'sheets', label: 'Nová tabuľka', sub: 'vzorce, grafy, formátovanie ako v Exceli', icon: createIcons.sheet(), onPress: () => { nav.module('sheets'); newSheetFile(); } };
     const xlsx: CreateAction = { key: 'xlsx', m: 'sheets', label: 'Otvoriť tabuľku Excel', sub: '.xlsx alebo .csv z telefónu', icon: createIcons.import(), onPress: () => { nav.module('sheets'); importSheet(); } };
     if (mod === 'text') return [text, docx, scan];
     if (mod === 'sheets') return [sheet, xlsx, text, scan];
-    if (mod === 'scan') return [scan, pdf, text];
-    return [scan, text, sheet, docx, xlsx, pdf];
+    if (mod === 'scan') return [scan, text];
+    if (mod === 'pdf') return [pdf, sign, scan];
+    return [scan, text, sheet, pdf, docx, xlsx];
   })();
 
   return (

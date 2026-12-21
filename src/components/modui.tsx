@@ -1,18 +1,14 @@
+import { BrandIcon } from '../brand/Logo';
 import React from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
-import { Check, ChevronDown, Home, Search, Settings, ScanText, FileDown, FilePlus2, Table2, ScanLine } from 'lucide-react-native';
+import { Check, ChevronDown, Home, Search, Settings, ScanText, FileDown, FilePlus2, Table2, ScanLine, Signature } from 'lucide-react-native';
 import { C, F } from '../theme';
 import { T } from './ui';
 import { MODULES, MODULE_ORDER, ModuleKey } from '../modules';
 import { nav } from '../nav';
 
 export function ModLogo({ m, size = 40 }: { m: ModuleKey; size?: number }) {
-  const M = MODULES[m];
-  return (
-    <View style={{ width: size, height: size, borderRadius: size * 0.28, backgroundColor: M.color, alignItems: 'center', justifyContent: 'center' }}>
-      <M.Icon size={size * 0.55} color={M.fg} strokeWidth={1.9} />
-    </View>
-  );
+  return <BrandIcon k={m} size={size} />;
 }
 
 /** Hlavička vnútri modulu s prepínačom „SKENKO Text ▾“. */
@@ -114,6 +110,7 @@ export const createIcons = {
   sheet: (c = C.ink) => <Table2 size={24} color={c} strokeWidth={1.8} />,
   import: (c = C.ink) => <FileDown size={24} color={c} strokeWidth={1.8} />,
   ocr: (c = C.ink) => <ScanText size={24} color={c} strokeWidth={1.8} />,
+  sign: (c = C.ink) => <Signature size={24} color={c} strokeWidth={1.8} />,
 };
 
 const st = StyleSheet.create({

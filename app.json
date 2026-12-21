@@ -2,14 +2,14 @@
   "expo": {
     "name": "SKENKO 3",
     "slug": "skenko-3",
-    "version": "1.1.1",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "backgroundColor": "#FFFFFF",
     "android": {
       "package": "sk.matusberes.skenko",
-      "versionCode": 3,
+      "versionCode": 4,
       "adaptiveIcon": {
         "backgroundColor": "#FFCC1A",
         "foregroundImage": "./assets/android-icon-foreground.png",

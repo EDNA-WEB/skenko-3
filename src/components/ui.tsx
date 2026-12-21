@@ -143,10 +143,10 @@ export function DocRow({ d, onPress, snippet }: { d: Doc; onPress: () => void; s
   );
 }
 
-export function Empty({ icon, title, text }: { icon: React.ReactNode; title: string; text: string }) {
+export function Empty({ icon, title, text, bg = C.yl }: { icon: React.ReactNode; title: string; text: string; bg?: string }) {
   return (
     <View style={{ alignItems: 'center', padding: 36, gap: 10 }}>
-      <View style={{ width: 72, height: 72, borderRadius: 20, backgroundColor: C.yl, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 72, height: 72, borderRadius: 20, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
         {icon}
       </View>
       <T style={{ fontFamily: F.b, fontSize: 17, marginTop: 6 }}>{title}</T>

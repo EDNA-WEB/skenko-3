@@ -1,3 +1,4 @@
+import { BrandIcon } from '../brand/Logo';
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { ScanLine } from 'lucide-react-native';
@@ -25,16 +26,13 @@ export default function Splash({ progress }: { progress: Animated.Value }) {
     <View style={st.wrap}>
       <View style={st.center}>
         <View style={st.logo}>
-          <View style={st.frame}>
-            <ScanLine size={84} color={C.y} strokeWidth={2} />
-            <View style={st.maskLine} />
-          </View>
+          <BrandIcon k="suite" dark size={124} radius={0.26} />
           <Animated.View style={[st.beam, { transform: [{ translateY: ty }] }]} />
         </View>
         <T style={st.name}>
           SKENKO <T style={[st.name, { color: '#fff' }]}>3</T>
         </T>
-        <T style={st.tag}>Skener · PDF · Rozpoznanie textu</T>
+        <T style={st.tag}>Scan · Text · Sheets</T>
       </View>
       <View style={st.bottom}>
         <View style={st.bar}>

@@ -87,7 +87,7 @@ export default function TextHome() {
         </View>
 
         {files.length === 0 ? (
-          <Empty icon={<FileText size={32} color={M.color} />} title="Zatiaľ žiadne dokumenty" text="Vyber šablónu vyššie alebo otvor Word dokument (.docx) z telefónu." />
+          <Empty icon={<FileText size={32} color={M.color} />} title="Zatiaľ žiadne dokumenty" text="Vyber šablónu vyššie alebo otvor Word dokument (.docx) z telefónu." bg={M.soft} />
         ) : (
           files.map((f) => (
             <Pressable key={f.id} onPress={() => nav.push({ name: 'textEditor', id: f.id })} style={({ pressed }) => [st.row, pressed && { backgroundColor: C.soft }]}>

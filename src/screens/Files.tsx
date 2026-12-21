@@ -21,15 +21,15 @@ export default function Files({ search }: { search?: boolean }) {
   const items: Item[] = [
     ...scans.map((d) => ({
       key: 's' + d.id,
-      m: 'scan' as const,
+      m: (d.kind === 'scan' ? 'scan' : 'pdf') as ModuleKey,
       name: d.name,
       t: d.updated,
       text: docText(d),
       thumb: d.pages[0]?.thumb,
       sub: `${d.pages.length} ${d.pages.length === 1 ? 'strana' : d.pages.length < 5 ? 'strany' : 'strán'}`,
       open: () => {
-        nav.module('scan');
-        nav.push({ name: 'editor', id: d.id });
+        nav.module(d.kind === 'scan' ? 'scan' : 'pdf');
+        nav.push(d.kind === 'scan' ? { name: 'editor', id: d.id } : { name: 'pdfEditor', id: d.id });
       },
     })),
     ...office.map((o) => ({

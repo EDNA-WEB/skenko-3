@@ -17,7 +17,8 @@ export type Route =
   | { name: 'scanDocs' }
   | { name: 'scanTools' }
   | { name: 'textEditor'; id: string }
-  | { name: 'sheetEditor'; id: string };
+  | { name: 'sheetEditor'; id: string }
+  | { name: 'pdfEditor'; id: string; tool?: string };
 
 type State = {
   module: ModuleKey | null;

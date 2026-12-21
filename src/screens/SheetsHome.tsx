@@ -90,7 +90,7 @@ export default function SheetsHome() {
         </View>
 
         {files.length === 0 ? (
-          <Empty icon={<SheetIc size={32} color={M.color} />} title="Zatiaľ žiadne tabuľky" text="Vyber šablónu vyššie alebo otvor súbor Excel (.xlsx) z telefónu." />
+          <Empty icon={<SheetIc size={32} color={M.color} />} title="Zatiaľ žiadne tabuľky" text="Vyber šablónu vyššie alebo otvor súbor Excel (.xlsx) z telefónu." bg={M.soft} />
         ) : (
           files.map((f) => (
             <Pressable key={f.id} onPress={() => nav.push({ name: 'sheetEditor', id: f.id })} style={({ pressed }) => [st.row, pressed && { backgroundColor: C.soft }]}>

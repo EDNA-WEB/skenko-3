@@ -4,7 +4,7 @@ import { Image } from 'react-native';
 import { PDFDocument, degrees, PDFFont } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import PdfThumbnail from 'react-native-pdf-thumbnail';
-import { Doc, Page, Word, docDir, getDoc, newId, pdfFile, upsertDoc, nextDocName } from './store';
+import { Doc, Page, Word, docDir, getDoc, newId, pdfFile, upsertDoc, nextDocName, patchDoc } from './store';
 
 const A4W = 595.28;
 
@@ -75,7 +75,7 @@ async function finish(id: string, base: Doc, size: number, pages: Omit<Page, 'th
 }
 
 // ---------- vytvorenie ----------
-export async function createFromScans(images: string[], name = nextDocName()) {
+export async function createFromScans(images: string[], name = nextDocName(), kind: Doc['kind'] = 'scan') {
   const id = newId();
   const pdf = await PDFDocument.create();
   pdf.setTitle(name);
@@ -85,7 +85,7 @@ export async function createFromScans(images: string[], name = nextDocName()) {
   const now = Date.now();
   return finish(
     id,
-    { id, name, kind: 'scan', created: now, updated: now, size, ocr: 'none', pages: [] },
+    { id, name, kind, created: now, updated: now, size, ocr: 'none', pages: [] },
     size,
     images.map(() => ({})),
   );
@@ -282,4 +282,34 @@ export function sharedPdfCopy(d: Doc) {
   if (dst.exists) dst.delete();
   pdfFile(d.id).copySync(dst);
   return dst.uri;
+}
+
+// ---------- modul PDF ----------
+/** Uloží PDF upravené v editore (anotácie, podpis, formulár) a obnoví náhľady. */
+export async function replacePdf(id: string, b64: string) {
+  const d = getDoc(id)!;
+  const f = pdfFile(id);
+  if (f.exists) f.delete();
+  f.create();
+  f.write(b64, { encoding: 'base64' });
+  const size = f.size ?? d.size;
+  return finish(id, { ...d, edited: true }, size, d.pages.map(strip));
+}
+
+export async function createBlank(name: string, pages = 1) {
+  const id = newId();
+  const pdf = await PDFDocument.create();
+  pdf.setTitle(name);
+  pdf.setCreator('SKENKO 3 – Developed by Matúš Bereš');
+  for (let i = 0; i < pages; i++) pdf.addPage([A4W, 841.89]);
+  const size = await writePdf(id, pdf);
+  const now = Date.now();
+  return finish(id, { id, name, kind: 'import', created: now, updated: now, size, ocr: 'none', pages: [] }, size, [{}]);
+}
+
+export async function mergeNew(files: { uri: string; name: string }[]) {
+  const first = await importPdf(files[0].uri, files[0].name);
+  if (files.length > 1) await mergePdfs(first.id, files.slice(1).map((f) => f.uri));
+  patchDoc(first.id, { name: `Spojené PDF (${files.length})` });
+  return getDoc(first.id)!;
 }

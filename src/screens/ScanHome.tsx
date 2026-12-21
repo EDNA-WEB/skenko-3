@@ -1,14 +1,28 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { FileDown, Folder, ScanLine, ScanText, Search, FolderOpen, Wrench } from 'lucide-react-native';
+import { Folder, Images, ScanLine, ScanText, Search, FolderOpen } from 'lucide-react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { createFromScans } from '../pdf';
+import { queueOcr } from '../ocr';
+import { getSettings } from '../store';
 import { ModuleHeader } from '../components/modui';
 import { C, F } from '../theme';
 import { T, Thumb, Tag } from '../components/ui';
 import { formatSize, useStore } from '../store';
-import { importFlow, nav, scanNew } from '../nav';
+import { nav, scanNew, withBusy } from '../nav';
+
+async function fromGallery() {
+  const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, quality: 0.85, orderedSelection: true });
+  if (r.canceled || !r.assets.length) return;
+  const d = await withBusy('Ukladám dokument…', () => createFromScans(r.assets.map((a) => a.uri)));
+  if (d) {
+    nav.push({ name: 'editor', id: d.id });
+    if (getSettings().autoOcr) queueOcr(d.id);
+  }
+}
 
 export default function ScanHome() {
-  const docs = useStore();
+  const docs = useStore().filter((d) => d.kind === 'scan');
   const recent = [...docs].sort((a, b) => b.updated - a.updated).slice(0, 8);
   const total = docs.reduce((a, d) => a + d.size, 0);
   const [q, setQ] = React.useState('');
@@ -37,18 +51,8 @@ export default function ScanHome() {
 
       <View style={st.qa}>
         <Quick y icon={<ScanLine size={30} color={C.ink} strokeWidth={1.8} />} label="Nový sken" onPress={scanNew} />
-        <Quick
-          icon={<FileDown size={30} color={C.ink} strokeWidth={1.6} />}
-          label="Importovať PDF"
-          onPress={async () => {
-            const d = await importFlow();
-            if (d) {
-              nav.setToolsDoc(d.id);
-              nav.push({ name: 'scanTools' });
-            }
-          }}
-        />
-        <Quick icon={<Wrench size={28} color={C.ink} strokeWidth={1.6} />} label="Nástroje PDF" onPress={() => { nav.setToolsDoc(null); nav.push({ name: 'scanTools' }); }} />
+        <Quick icon={<Images size={30} color={C.ink} strokeWidth={1.6} />} label="Z fotiek v galérii" onPress={fromGallery} />
+        <Quick icon={<ScanText size={28} color={C.ink} strokeWidth={1.6} />} label="Všetky skeny" onPress={() => { nav.setDocsQuery(''); nav.setDocsFolder(null); nav.push({ name: 'scanDocs' }); }} />
         <Quick icon={<Folder size={30} color={C.ink} strokeWidth={1.6} />} label="Smart priečinky" onPress={() => { nav.setDocsQuery(''); nav.setDocsFolder('folders'); nav.push({ name: 'scanDocs' }); }} />
       </View>
 
