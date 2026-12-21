@@ -11,3 +11,6 @@ export function scan(pageLimit = 0, allowGallery = true): Promise<{ status: 'suc
 export function recognize(uri: string): Promise<OcrResult> {
   return Native.recognize(uri);
 }
+export function isAvailable(): Promise<boolean> {
+  return Native.isAvailable();
+}

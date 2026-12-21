@@ -1,16 +1,12 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { Asset } from 'expo-asset';
-import { Image } from 'react-native';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { PDFDocument, degrees, PDFFont } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import PdfThumbnail from 'react-native-pdf-thumbnail';
 import { Doc, Page, Word, docDir, getDoc, newId, pdfFile, upsertDoc, nextDocName, patchDoc } from './store';
 
 const A4W = 595.28;
-
-function imageSize(uri: string): Promise<{ w: number; h: number }> {
-  return new Promise((res, rej) => Image.getSize(uri, (w, h) => res({ w, h }), rej));
-}
 
 async function readBytes(uri: string) {
   return new File(uri).bytes();
@@ -32,16 +28,34 @@ async function writePdf(id: string, pdf: PDFDocument) {
   return bytes.length;
 }
 
+/** Každý obrázok prevedie na JPEG (fotky z galérie môžu byť HEIC/WebP/PNG, ktoré PDF nepodporuje) a zmenší na rozumnú veľkosť. */
+async function normalizeImage(uri: string): Promise<{ uri: string; w: number; h: number; tmp: boolean }> {
+  const ctx = ImageManipulator.manipulate(uri);
+  const first = await ctx.renderAsync();
+  let img = first;
+  const max = Math.max(first.width, first.height);
+  if (max > 2600) {
+    const k = 2600 / max;
+    img = await ImageManipulator.manipulate(uri)
+      .resize({ width: Math.round(first.width * k), height: Math.round(first.height * k) })
+      .renderAsync();
+  }
+  const out = await img.saveAsync({ format: SaveFormat.JPEG, compress: 0.86 });
+  return { uri: out.uri, w: out.width, h: out.height, tmp: true };
+}
+
 async function addImagePages(pdf: PDFDocument, uris: string[]) {
-  for (const uri of uris) {
-    const bytes = await readBytes(uri);
-    const isPng = uri.toLowerCase().endsWith('.png');
-    const img = isPng ? await pdf.embedPng(bytes) : await pdf.embedJpg(bytes);
-    const { w, h } = await imageSize(uri).catch(() => ({ w: img.width, h: img.height }));
+  for (const src of uris) {
+    const n = await normalizeImage(src);
+    const bytes = await readBytes(n.uri);
+    const img = await pdf.embedJpg(bytes);
     const pw = A4W;
-    const ph = (A4W * h) / w;
+    const ph = (A4W * n.h) / n.w;
     const page = pdf.addPage([pw, ph]);
     page.drawImage(img, { x: 0, y: 0, width: pw, height: ph });
+    try {
+      new File(n.uri).delete();
+    } catch {}
   }
 }
 

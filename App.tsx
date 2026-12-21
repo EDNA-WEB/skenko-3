@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import * as Clipboard from 'expo-clipboard';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { BlurTargetView, BlurView } from 'expo-blur';
@@ -33,9 +34,47 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 export default function App() {
   return (
     <SafeAreaProvider>
-      <Root />
+      <Guard>
+        <Root />
+      </Guard>
     </SafeAreaProvider>
   );
+}
+
+/** Keď niečo spadne, appka nezostane biela – ukáže chybu a dá sa pokračovať. */
+class Guard extends React.Component<{ children: React.ReactNode }, { err: Error | null }> {
+  state = { err: null as Error | null };
+  static getDerivedStateFromError(err: Error) {
+    return { err };
+  }
+  render() {
+    const e = this.state.err;
+    if (!e) return this.props.children;
+    const detail = `${e.name}: ${e.message}\n${(e.stack ?? '').split('\n').slice(0, 6).join('\n')}`;
+    return (
+      <View style={{ flex: 1, backgroundColor: C.bg, padding: 24, paddingTop: 80, gap: 14 }}>
+        <T style={{ fontFamily: F.xb, fontSize: 22 }}>Ups, niečo sa pokazilo</T>
+        <T style={{ color: C.ink2, lineHeight: 21 }}>Tvoje dokumenty sú v bezpečí. Skopíruj chybu a pošli ju vývojárovi, potom pokračuj.</T>
+        <View style={{ backgroundColor: '#fff', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: C.line }}>
+          <T style={{ fontSize: 12, color: C.ink2 }} selectable>
+            {detail}
+          </T>
+        </View>
+        <Pressable onPress={() => Clipboard.setStringAsync(detail)} style={{ height: 48, borderRadius: 14, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }}>
+          <T style={{ fontFamily: F.b }}>Kopírovať chybu</T>
+        </Pressable>
+        <Pressable
+          onPress={() => {
+            nav.module(null);
+            this.setState({ err: null });
+          }}
+          style={{ height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: C.ink }}
+        >
+          <T style={{ fontFamily: F.b, color: '#fff' }}>Pokračovať</T>
+        </Pressable>
+      </View>
+    );
+  }
 }
 
 function Root() {

@@ -3,6 +3,8 @@ import { Alert } from 'react-native';
 import { scan as nativeScan } from '../modules/skenko-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Sharing from 'expo-sharing';
+import * as ImagePicker from 'expo-image-picker';
+import * as Clipboard from 'expo-clipboard';
 import { appendScans, createFromScans, importPdf, sharedPdfCopy } from './pdf';
 import { queueOcr } from './ocr';
 import { Doc, getSettings } from './store';
@@ -101,10 +103,50 @@ export async function withBusy<T>(text: string, fn: () => Promise<T>): Promise<T
     return await fn();
   } catch (e: any) {
     console.warn(e);
-    Alert.alert('Niečo sa pokazilo', String(e?.message ?? e).slice(0, 300));
+    const msg = String(e?.message ?? e).slice(0, 400);
+    Alert.alert('Niečo sa pokazilo', `${text.replace('…', '')} sa nepodarilo.\n\n${msg}`, [
+      { text: 'Kopírovať chybu', onPress: () => Clipboard.setStringAsync(`${text} ${e?.code ?? ''} ${msg}`) },
+      { text: 'OK' },
+    ]);
   } finally {
     nav.busy(null);
   }
+}
+
+/** Záložné skenovanie fotoaparátom, keď skener Google nie je k dispozícii. */
+async function cameraFallback(): Promise<string[] | null> {
+  const perm = await ImagePicker.requestCameraPermissionsAsync();
+  if (!perm.granted) {
+    Alert.alert('Fotoaparát', 'SKENKO potrebuje prístup k fotoaparátu. Povoľ ho v nastaveniach telefónu.');
+    return null;
+  }
+  const out: string[] = [];
+  for (;;) {
+    const r = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.85, allowsEditing: true });
+    if (r.canceled || !r.assets[0]) break;
+    out.push(r.assets[0].uri);
+    const more = await new Promise<boolean>((res) =>
+      Alert.alert(`Strana ${out.length} je odfotená`, 'Chceš pridať ďalšiu stranu?', [
+        { text: 'Hotovo', onPress: () => res(false) },
+        { text: 'Ďalšia strana', onPress: () => res(true) },
+      ], { cancelable: false }),
+    );
+    if (!more) break;
+  }
+  return out.length ? out : null;
+}
+
+function askFallback(detail: string): Promise<string[] | null> {
+  return new Promise((res) =>
+    Alert.alert(
+      'Skener Google sa nespustil',
+      `Môžeš strany odfotiť fotoaparátom a orezať ich ručne.\n\nDetail chyby: ${detail}`,
+      [
+        { text: 'Zrušiť', style: 'cancel', onPress: () => res(null) },
+        { text: 'Odfotiť fotoaparátom', onPress: () => cameraFallback().then(res, () => res(null)) },
+      ],
+    ),
+  );
 }
 
 async function scan(): Promise<string[] | null> {
@@ -113,8 +155,9 @@ async function scan(): Promise<string[] | null> {
     if (r.status !== 'success' || !r.images?.length) return null;
     return r.images.map((u) => (u.startsWith('file://') || u.startsWith('content://') ? u : 'file://' + u));
   } catch (e: any) {
-    Alert.alert('Skener sa nepodarilo spustiť', String(e?.message ?? e));
-    return null;
+    const detail = `${e?.code ?? 'ERR'}: ${String(e?.message ?? e).slice(0, 200)}`;
+    console.warn('scan', detail);
+    return askFallback(detail);
   }
 }
 

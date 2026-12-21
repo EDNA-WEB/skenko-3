@@ -1,16 +1,13 @@
 package sk.matusberes.skenkonative
 
-import android.app.Activity
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
-import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
-import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import expo.modules.kotlin.Promise
-import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
@@ -19,54 +16,50 @@ class SkenkoNativeModule : Module() {
   private var pending: Promise? = null
   private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
+  private fun ctx(): Context =
+    appContext.reactContext?.applicationContext
+      ?: appContext.currentActivity?.applicationContext
+      ?: throw IllegalStateException("Kontext appky nie je dostupný")
+
   override fun definition() = ModuleDefinition {
     Name("SkenkoNative")
 
     AsyncFunction("scan") { pageLimit: Int, allowGallery: Boolean, promise: Promise ->
-      val activity = appContext.currentActivity
-      if (activity == null) {
-        promise.reject("NO_ACTIVITY", "Appka nie je otvorená na popredí.", null)
-        return@AsyncFunction
-      }
-      pending?.reject("CANCELLED", "Nové skenovanie", null)
+      pending?.resolve(mapOf("status" to "cancel", "images" to emptyList<String>()))
       pending = promise
-      val b = GmsDocumentScannerOptions.Builder()
-        .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
-        .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
-        .setGalleryImportAllowed(allowGallery)
-      if (pageLimit > 0) b.setPageLimit(pageLimit)
-      GmsDocumentScanning.getClient(b.build())
-        .getStartScanIntent(activity)
-        .addOnSuccessListener { sender ->
-          try {
-            activity.startIntentSenderForResult(sender, REQ, null, 0, 0, 0)
-          } catch (e: Exception) {
-            pending?.reject("START_FAILED", e.message ?: "Skener sa nepodarilo spustiť", e)
-            pending = null
-          }
+      ScanActivity.callback = { r ->
+        val p = pending
+        pending = null
+        when (r) {
+          is ScanActivity.Result.Ok -> p?.resolve(mapOf("status" to if (r.cancelled) "cancel" else "success", "images" to r.images))
+          is ScanActivity.Result.Error -> p?.reject(r.code, r.message, null)
         }
-        .addOnFailureListener { e ->
-          pending?.reject("SCANNER_UNAVAILABLE", e.message ?: "Skener nie je v telefóne dostupný (Služby Google Play).", e)
-          pending = null
-        }
-    }.runOnQueue(Queues.MAIN)
-
-    OnActivityResult { _, payload ->
-      if (payload.requestCode != REQ) return@OnActivityResult
-      val p = pending ?: return@OnActivityResult
-      pending = null
-      if (payload.resultCode != Activity.RESULT_OK) {
-        p.resolve(mapOf("status" to "cancel", "images" to emptyList<String>()))
-        return@OnActivityResult
       }
-      val res = GmsDocumentScanningResult.fromActivityResultIntent(payload.data)
-      val images = res?.pages?.map { it.imageUri.toString() } ?: emptyList()
-      p.resolve(mapOf("status" to "success", "images" to images))
+      try {
+        val activity = appContext.currentActivity
+        val intent = Intent(activity ?: ctx(), ScanActivity::class.java)
+          .putExtra("pageLimit", pageLimit)
+          .putExtra("gallery", allowGallery)
+        if (activity != null) activity.startActivity(intent)
+        else ctx().startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      } catch (e: Exception) {
+        ScanActivity.callback = null
+        pending = null
+        promise.reject("START_FAILED", e.message ?: "Skener sa nepodarilo spustiť", e)
+      }
+    }
+
+    AsyncFunction("isAvailable") {
+      try {
+        val gms = com.google.android.gms.common.GoogleApiAvailability.getInstance()
+        gms.isGooglePlayServicesAvailable(ctx()) == com.google.android.gms.common.ConnectionResult.SUCCESS
+      } catch (e: Throwable) {
+        false
+      }
     }
 
     AsyncFunction("recognize") { uri: String ->
-      val ctx = appContext.reactContext ?: throw IllegalStateException("Kontext appky nie je dostupný")
-      val image = InputImage.fromFilePath(ctx, Uri.parse(uri))
+      val image = InputImage.fromFilePath(ctx(), Uri.parse(uri))
       val result = Tasks.await(recognizer.process(image))
       val blocks = result.textBlocks.map { b ->
         mapOf(
@@ -90,9 +83,5 @@ class SkenkoNativeModule : Module() {
       }
       mapOf("text" to result.text, "width" to image.width, "height" to image.height, "blocks" to blocks)
     }
-  }
-
-  companion object {
-    const val REQ = 47821
   }
 }
