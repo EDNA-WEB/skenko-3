@@ -1,8 +1,7 @@
 name: Android APK
 
+# APK sa zostavuje len ručne (do prvej beta verzie sa automaticky nebuildí)
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
