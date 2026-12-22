@@ -45,7 +45,7 @@ jobs:
           KS_PW: ${{ secrets.SKENKO_KEYSTORE_PASSWORD }}
         run: |
           if [ -z "$KS_B64" ]; then echo "::warning::Chýba SKENKO_KEYSTORE_B64 – APK bude podpísaná testovacím kľúčom"; exit 0; fi
-          echo "$KS_B64" | base64 -d > android/app/release.keystore
+          echo "$KS_B64" | tr -d ' \r\n' | base64 -d > android/app/release.keystore
           {
             echo "SKENKO_STORE_FILE=release.keystore"
             echo "SKENKO_STORE_PASSWORD=$KS_PW"
