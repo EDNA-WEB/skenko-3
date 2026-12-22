@@ -1323,7 +1323,7 @@ function save(now = false) {
   if (!loaded) return;
   clearTimeout(saveTimer);
   const text = editor.getText({ blockSeparator: '\n' });
-  post({ type: 'save', doc: editor.getJSON(), page, words: editor.storage.characterCount.words(), pages: pageCount, preview: text.slice(0, 4000), now });
+  post({ type: 'save', doc: editor.getJSON(), page, words: editor.storage.characterCount.words(), pages: pageCount, preview: text.slice(0, 20000), now });
   saveState = 'Uložené';
   updateTitle();
 }

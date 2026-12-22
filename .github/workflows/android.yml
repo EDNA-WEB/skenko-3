@@ -39,6 +39,36 @@ jobs:
           CI: 1
           EXPO_OFFLINE: 1
 
+      - name: Podpisový kľúč (ak je nastavený v Secrets)
+        env:
+          KS_B64: ${{ secrets.SKENKO_KEYSTORE_B64 }}
+          KS_PW: ${{ secrets.SKENKO_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ]; then echo "::warning::Chýba SKENKO_KEYSTORE_B64 – APK bude podpísaná testovacím kľúčom"; exit 0; fi
+          echo "$KS_B64" | base64 -d > android/app/release.keystore
+          {
+            echo "SKENKO_STORE_FILE=release.keystore"
+            echo "SKENKO_STORE_PASSWORD=$KS_PW"
+            echo "SKENKO_KEY_ALIAS=skenko"
+            echo "SKENKO_KEY_PASSWORD=$KS_PW"
+          } >> android/gradle.properties
+          python3 - <<'PY'
+          import re
+          p='android/app/build.gradle'; s=open(p).read()
+          s=s.replace("signingConfigs {", '''signingConfigs {
+                  release {
+                      storeFile file(SKENKO_STORE_FILE)
+                      storePassword SKENKO_STORE_PASSWORD
+                      keyAlias SKENKO_KEY_ALIAS
+                      keyPassword SKENKO_KEY_PASSWORD
+                  }''',1)
+          i=s.index("buildTypes {"); j=s.index("release {", i)
+          k=s.index("signingConfig signingConfigs.debug", j)
+          s=s[:k]+"signingConfig signingConfigs.release"+s[k+len("signingConfig signingConfigs.debug"):]
+          open(p,'w').write(s)
+          print("release signing on")
+          PY
+
       - name: Zostavenie APK
         working-directory: android
         run: |

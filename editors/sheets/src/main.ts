@@ -676,7 +676,7 @@ function save() {
   if (!loaded) return;
   clearTimeout(saveT);
   let preview = '';
-  for (const s of wb.sheets) for (const k in s.cells) { const v = s.cells[k].v; if (v && !v.startsWith('=')) preview += v + ' '; if (preview.length > 3000) break; }
+  for (const s of wb.sheets) for (const k in s.cells) { const v = s.cells[k].v; if (v && !v.startsWith('=')) preview += v + ' '; if (preview.length > 20000) break; }
   post({ type: 'save', wb, preview, sheets: wb.sheets.length });
   $('#title').innerHTML = `<b>${esc(name)}</b><small>Uložené · ${wb.sheets.length} ${wb.sheets.length === 1 ? 'hárok' : wb.sheets.length < 5 ? 'hárky' : 'hárkov'}</small>`;
 }

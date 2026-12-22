@@ -1,11 +1,22 @@
 import React from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
-import { ScanLine } from 'lucide-react-native';
+import { BrandIcon } from '../brand/Logo';
 import Constants from 'expo-constants';
 import { C, F } from '../theme';
 import { T } from '../components/ui';
 import { deleteAll, formatSize, setSettings, useSettings, useStore } from '../store';
 import { deleteAllOffice, useOffice } from '../files';
+
+const PRIVACY = `SKENKO 3 nevyžaduje registráciu, nezbiera žiadne osobné údaje a neobsahuje reklamy ani sledovanie.
+
+• Skeny, PDF, dokumenty a tabuľky sa ukladajú iba v pamäti tvojho telefónu.
+• Rozpoznávanie textu prebieha priamo v telefóne (Google ML Kit), obrázky sa nikam neodosielajú.
+• Fotoaparát sa používa len na skenovanie, keď ho sám spustíš.
+• Súbor opustí telefón iba vtedy, keď ho sám zdieľaš alebo vytlačíš.
+• Odinštalovaním appky sa všetky jej súbory zmažú.
+
+Kontakt: matusvanberes@gmail.com
+Developed by Matúš Bereš`;
 
 export default function Settings() {
   const s = useSettings();
@@ -43,17 +54,22 @@ export default function Settings() {
         <Row t="Zmazať všetky súbory" danger />
       </Pressable>
 
+      <T style={st.lab}>O aplikácii</T>
+      <Pressable onPress={() => Alert.alert('Ochrana súkromia', PRIVACY)}>
+        <Row t="Ochrana súkromia" s="Čo SKENKO robí s tvojimi údajmi (nič neodosiela)." />
+      </Pressable>
+
       <View style={st.about}>
-        <View style={st.lg}>
-          <ScanLine size={30} color={C.y} strokeWidth={2} />
-        </View>
+        <BrandIcon k="suite" size={64} />
         <T style={{ fontFamily: F.xb, fontSize: 20, marginTop: 12 }}>
           SKENKO <T style={{ fontFamily: F.xb, fontSize: 20, color: C.yd }}>3</T>
         </T>
-        <T style={{ color: C.mute, marginTop: 4 }}>Verzia {Constants.expoConfig?.version ?? '1.0.0'}</T>
+        <T style={{ color: C.mute, marginTop: 4 }}>
+          Verzia {Constants.expoConfig?.version ?? '1.0.0'} · beta
+        </T>
         <T style={{ color: C.mute, marginTop: 14, fontFamily: F.sb }}>Developed by Matúš Bereš</T>
         <T style={{ color: C.mute, marginTop: 6, fontSize: 12, textAlign: 'center' }}>
-          Scan · Text · Sheets{'\n'}Bez registrácie a bez reklám. Všetko ostáva iba v tvojom telefóne.
+          Scan · Text · Sheets · PDF{'\n'}Bez registrácie a bez reklám. Všetko ostáva iba v tvojom telefóne.
         </T>
       </View>
     </ScrollView>

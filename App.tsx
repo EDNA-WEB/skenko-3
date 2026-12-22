@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as Clipboard from 'expo-clipboard';
+import { listenIncoming } from './src/incoming';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { BlurTargetView, BlurView } from 'expo-blur';
@@ -97,6 +98,12 @@ function Root() {
   useEffect(() => {
     Promise.all([loadStore(), loadOffice()]).finally(() => setReady(true));
   }, []);
+
+  // súbory otvorené z iných appiek (e-mail, WhatsApp, Súbory)
+  useEffect(() => {
+    if (!ready) return;
+    return listenIncoming();
+  }, [ready]);
 
   useEffect(() => {
     if (!fonts) return;

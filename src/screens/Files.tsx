@@ -79,8 +79,8 @@ export default function Files({ search }: { search?: boolean }) {
           </Pressable>
         )}
       </View>
-      <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 20, paddingBottom: 12 }}>
-        {[null, 'scan', 'text', 'sheets'].map((k) => {
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ flexDirection: 'row', gap: 8, paddingHorizontal: 20, paddingBottom: 12 }}>
+        {[null, 'scan', 'text', 'sheets', 'pdf'].map((k) => {
           const on = f === k;
           const M = k ? MODULES[k as ModuleKey] : null;
           return (
@@ -89,7 +89,7 @@ export default function Files({ search }: { search?: boolean }) {
             </Pressable>
           );
         })}
-      </View>
+      </ScrollView>
       <ScrollView contentContainerStyle={{ paddingBottom: 130 }} keyboardShouldPersistTaps="handled">
         {list.length === 0 ? (
           <Empty icon={<FolderOpen size={32} color={C.yd} />} title={nq ? 'Nič sa nenašlo' : 'Zatiaľ žiadne súbory'} text={nq ? 'Skús iné slovo.' : 'Vytvor prvý súbor tlačidlom + dole.'} />
