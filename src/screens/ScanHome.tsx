@@ -70,7 +70,7 @@ export default function ScanHome() {
         <Pressable style={st.empty} onPress={scanNew}>
           <ScanLine size={28} color={C.yd} strokeWidth={2} />
           <T style={{ fontFamily: F.sb, color: C.ink2, textAlign: 'center' }}>
-            Zatiaľ tu nič nie je.{'\n'}Ťukni na „Nový sken“ a naskenuj prvý dokument.
+            {`${tr('Zatiaľ tu nič nie je.')}\n${tr('Ťukni na „Nový sken“ a naskenuj prvý dokument.')}`}
           </T>
         </Pressable>
       ) : (

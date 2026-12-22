@@ -3,7 +3,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-na
 import { BrandIcon } from '../brand/Logo';
 import Constants from 'expo-constants';
 import { C, F, UI, setUi } from '../theme';
-import { LOCALE, isEN, tr } from '../i18n';
+import { LANG, LOCALE, tr } from '../i18n';
 import { reloadAppAsync } from 'expo';
 import { T } from '../components/ui';
 import { deleteAll, formatSize, setSettings, useSettings, useStore } from '../store';
@@ -38,6 +38,34 @@ const PRIVACY = `SKENKO 3 nevyžaduje registráciu, nezbiera žiadne osobné úd
 • Popis chýb ostáva v telefóne, kým ho sám nepošleš.
 • Súbor opustí telefón iba vtedy, keď ho sám zdieľaš alebo vytlačíš.
 • Odinštalovaním appky sa všetky jej súbory zmažú.
+
+Kontakt: matusvanberes@gmail.com
+Developed by Matúš Bereš`;
+
+const PRIVACY_CS = `SKENKO 3 nevyžaduje registraci, nesbírá žádné osobní údaje a neobsahuje reklamy ani sledování.
+
+• Skeny, PDF, dokumenty, tabulky, prezentace a poznámky se ukládají jen v paměti tvého telefonu.
+• Rozpoznávání textu probíhá přímo v telefonu (Google ML Kit), obrázky se nikam neodesílají.
+• Fotoaparát se používá jen při skenování nebo focení, když ho sám spustíš.
+• Mikrofon se používá jen během nahrávání nebo diktování poznámky. Diktování využívá rozpoznávání řeči v telefonu (obvykle od Google), které může řeč zpracovat online, pokud nemáš stažený offline jazykový balíček.
+• Záloha vznikne jen tehdy, když o ni požádáš, a sám rozhodneš, kam ji uložíš.
+• Popis chyb zůstává v telefonu, dokud ho sám nepošleš.
+• Soubor opustí telefon jen tehdy, když ho sám sdílíš nebo vytiskneš.
+• Odinstalováním aplikace se všechny její soubory smažou.
+
+Kontakt: matusvanberes@gmail.com
+Developed by Matúš Bereš`;
+
+const PRIVACY_PL = `SKENKO 3 nie wymaga rejestracji, nie zbiera danych osobowych i nie zawiera reklam ani śledzenia.
+
+• Skany, PDF, dokumenty, arkusze, prezentacje i notatki są zapisywane tylko w pamięci twojego telefonu.
+• Rozpoznawanie tekstu odbywa się w telefonie (Google ML Kit), obrazy nie są nigdzie wysyłane.
+• Aparat jest używany tylko podczas skanowania lub robienia zdjęć, gdy sam go uruchomisz.
+• Mikrofon jest używany tylko podczas nagrywania lub dyktowania notatki. Dyktowanie korzysta z rozpoznawania mowy w telefonie (zwykle Google), które może przetwarzać mowę online, jeśli nie masz pobranego pakietu offline.
+• Kopia zapasowa powstaje tylko na twoje żądanie, a ty decydujesz, gdzie ją zapisać.
+• Opis błędów zostaje w telefonie, dopóki sam go nie wyślesz.
+• Plik opuszcza telefon tylko wtedy, gdy sam go udostępnisz lub wydrukujesz.
+• Odinstalowanie aplikacji usuwa wszystkie jej pliki.
 
 Kontakt: matusvanberes@gmail.com
 Developed by Matúš Bereš`;
@@ -122,8 +150,11 @@ export default function Settings() {
         options={[
           ['system', 'Podľa telefónu'],
           ['sk', 'Slovenčina'],
+          ['cs', 'Čeština'],
+          ['pl', 'Polski'],
           ['en', 'English'],
         ]}
+        wrap
         onChange={(v) => changeUi({ lang: v as any })}
       />
 
@@ -200,7 +231,7 @@ export default function Settings() {
       )}
 
       <T style={st.lab}>O aplikácii</T>
-      <Pressable onPress={() => Alert.alert('Ochrana súkromia', isEN ? PRIVACY_EN : PRIVACY)}>
+      <Pressable onPress={() => Alert.alert('Ochrana súkromia', ({ sk: PRIVACY, en: PRIVACY_EN, cs: PRIVACY_CS, pl: PRIVACY_PL } as const)[LANG])}>
         <Row t="Ochrana súkromia" s="Čo SKENKO robí s tvojimi údajmi (nič neodosiela)." />
       </Pressable>
 
@@ -223,7 +254,7 @@ export default function Settings() {
         </T>
         <T style={{ color: C.mute, marginTop: 14, fontFamily: F.sb }}>Developed by Matúš Bereš</T>
         <T style={{ color: C.mute, marginTop: 6, fontSize: 12, textAlign: 'center' }}>
-          Scan · Text · Sheets · Slides · PDF · Notes{'\n'}Bez registrácie a bez reklám. Všetko ostáva iba v tvojom telefóne.
+          {`Scan · Text · Sheets · Slides · PDF · Notes · Calendar\n${tr('Bez registrácie a bez reklám. Všetko ostáva iba v tvojom telefóne.')}`}
         </T>
       </View>
     </ScrollView>
@@ -238,10 +269,10 @@ function changeUi(p: Parameters<typeof setUi>[0]) {
   ]);
 }
 
-function Seg({ value, options, onChange }: { value: string; options: [string, string][]; onChange: (v: string) => void }) {
+function Seg({ value, options, onChange, wrap }: { value: string; options: [string, string][]; onChange: (v: string) => void; wrap?: boolean }) {
   const [v, setV] = React.useState(value);
   return (
-    <View style={[st.seg, { backgroundColor: C.soft, borderColor: C.line }]}>
+    <View style={[st.seg, wrap && { flexWrap: 'wrap' }, { backgroundColor: C.soft, borderColor: C.line }]}>
       {options.map(([k, l]) => (
         <Pressable
           key={k}
@@ -250,7 +281,7 @@ function Seg({ value, options, onChange }: { value: string; options: [string, st
             setV(k);
             onChange(k);
           }}
-          style={[st.segI, k === v && { backgroundColor: C.card, elevation: 2, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4 }]}
+          style={[st.segI, wrap && { flexBasis: k === 'system' ? '100%' : '22%' }, k === v && { backgroundColor: C.card, elevation: 2, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4 }]}
         >
           <T style={{ fontFamily: k === v ? F.b : F.sb, fontSize: 13, color: k === v ? C.ink : C.mute }}>{l}</T>
         </Pressable>

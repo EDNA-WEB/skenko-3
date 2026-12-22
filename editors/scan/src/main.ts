@@ -334,7 +334,16 @@ window.addEventListener('resize', () => mode === 'edges' && drawPoly());
 
 // ---------- správy z appky ----------
 (window as any).__skenko = async (m: any) => {
-  if (m.lang) setLang(m.lang, '', { 'Okraje': 'Crop', 'Okraje papiera som nenašiel isto – skontroluj ich cez „Okraje“': 'I could not find the paper edges for sure – check them with “Crop”' });
+  if (m.lang)
+    setLang(
+      m.lang,
+      '',
+      { 'Okraje': 'Crop', 'Okraje papiera som nenašiel isto – skontroluj ich cez „Okraje“': 'I could not find the paper edges for sure – check them with “Crop”' },
+      {
+        cs: { 'Okraje': 'Ořez', 'Okraje papiera som nenašiel isto – skontroluj ich cez „Okraje“': 'Okraje papíru jsem nenašel jistě – zkontroluj je přes „Ořez“' },
+        pl: { 'Okraje': 'Kadrowanie', 'Okraje papiera som nenašiel isto – skontroluj ich cez „Okraje“': 'Nie znalazłem pewnie krawędzi papieru – sprawdź je przez „Kadrowanie”' },
+      },
+    );
   if (m.type === 'add') {
     const first = pages.length;
     if (m.opts) opts = m.opts;

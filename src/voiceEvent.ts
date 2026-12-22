@@ -9,20 +9,27 @@ const norm = (s: string) =>
 
 const ORD: Record<string, number> = {
   jednej: 1, jednu: 1, druhej: 2, tretej: 3, stvrtej: 4, piatej: 5, siestej: 6, siedmej: 7, osmej: 8, deviatej: 9, desiatej: 10, jedenastej: 11, dvanastej: 12,
+  // čeština
+  jedne: 1, druhe: 2, treti: 3, ctvrte: 4, pate: 5, seste: 6, sedme: 7, osme: 8, devate: 9, desate: 10, jedenacte: 11, dvanacte: 12,
+  jedna: 1, dve: 2, tri: 3, ctyri: 4, pet: 5, sest: 6, sedm: 7, osm: 8, devet: 9, deset: 10, jedenact: 11, dvanact: 12,
+  // poľština
+  pierwszej: 1, drugiej: 2, trzeciej: 3, czwartej: 4, szostej: 6, siodmej: 7, dziewiatej: 9, dziesiatej: 10, dwunastej: 12,
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
 };
 const MONTHS: Record<string, number> = {
   januara: 0, februara: 1, marca: 2, aprila: 3, maja: 4, juna: 5, jula: 6, augusta: 7, septembra: 8, oktobra: 9, novembra: 10, decembra: 11,
+  ledna: 0, unora: 1, brezna: 2, dubna: 3, kvetna: 4, cervna: 5, cervence: 6, srpna: 7, zari: 8, rijna: 9, listopadu: 10, prosince: 11,
+  stycznia: 0, lutego: 1, kwietnia: 3, czerwca: 5, lipca: 6, sierpnia: 7, wrzesnia: 8, pazdziernika: 9, listopada: 10, grudnia: 11,
   january: 0, february: 1, march: 2, april: 3, may: 4, june: 5, july: 6, august: 7, september: 8, october: 9, november: 10, december: 11,
 };
 const WD: [RegExp, number][] = [
-  [/\b(v |vo |on )?(pondelok|monday)\b/, 1],
-  [/\b(v |vo |on )?(utorok|tuesday)\b/, 2],
-  [/\b(v |vo |on )?(stredu|streda|wednesday)\b/, 3],
-  [/\b(v |vo |on )?(stvrtok|thursday)\b/, 4],
-  [/\b(v |vo |on )?(piatok|friday)\b/, 5],
-  [/\b(v |vo |on )?(sobotu|sobota|saturday)\b/, 6],
-  [/\b(v |vo |on )?(nedelu|nedela|sunday)\b/, 0],
+  [/\b(v |vo |w |on )?(pondelok|pondeli|poniedzialek|monday)\b/, 1],
+  [/\b(v |vo |w |we |on )?(utorok|utery|wtorek|tuesday)\b/, 2],
+  [/\b(v |vo |w |we |ve |on )?(stredu|streda|srode|sroda|wednesday)\b/, 3],
+  [/\b(v |vo |w |we |ve |on )?(stvrtok|ctvrtek|czwartek|thursday)\b/, 4],
+  [/\b(v |vo |w |on )?(piatok|patek|piatek|friday)\b/, 5],
+  [/\b(v |vo |w |we |on )?(sobotu|sobota|sobote|saturday)\b/, 6],
+  [/\b(v |vo |w |we |on )?(nedelu|nedela|nedeli|niedziele|niedziela|sunday)\b/, 0],
 ];
 
 export function parseEvent(text: string, now = new Date()): Parsed {
@@ -40,16 +47,16 @@ export function parseEvent(text: string, now = new Date()): Parsed {
   let day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   let hasDate = false;
   let m: RegExpExecArray | null;
-  if (take(/\b(pozajtra|day after tomorrow)\b/)) {
+  if (take(/\b(pozajtra|pozitri|pojutrze|day after tomorrow)\b/)) {
     day.setDate(day.getDate() + 2);
     hasDate = true;
-  } else if (take(/\b(zajtra|tomorrow)\b/)) {
+  } else if (take(/\b(zajtra|zitra|jutro|tomorrow)\b/)) {
     day.setDate(day.getDate() + 1);
     hasDate = true;
-  } else if (take(/\b(dnes|today|tonight)\b/)) hasDate = true;
-  if (!hasDate && (m = take(/\b(?:o|za|in) (?:(\d+) (?:dni|dnoch|days|tyzdne|tyzdnov|weeks)|tyzden|a week|week)\b/))) {
+  } else if (take(/\b(dnes|dzis|dzisiaj|today|tonight)\b/)) hasDate = true;
+  if (!hasDate && (m = take(/\b(?:o|za|in) (?:(\d+) (?:dni|dnoch|dny|days|tyzdne|tyzdnov|tydny|tygodnie|tygodni|weeks)|tyzden|tyden|tydzien|a week|week)\b/))) {
     const k = m[1] ? Number(m[1]) : 1;
-    day.setDate(day.getDate() + (/tyzd|week/.test(m[0]) ? 7 * k : k));
+    day.setDate(day.getDate() + (/tyzd|tyden|tydn|tydz|tygod|week/.test(m[0]) ? 7 * k : k));
     hasDate = true;
   }
   if (!hasDate && (m = take(/\b(\d{1,2})\.\s?(\d{1,2})\.(\s?(\d{4}))?/))) {
@@ -76,7 +83,7 @@ export function parseEvent(text: string, now = new Date()): Parsed {
         break;
       }
     }
-  take(/\b(buduci|next) (tyzden|week)\b/);
+  take(/\b(buduci|pristi|przyszly|next) (tyzden|tyden|tydzien|week)\b/);
 
   // čas
   let h: number | null = null;
@@ -88,16 +95,16 @@ export function parseEvent(text: string, now = new Date()): Parsed {
     min = Number(m[2] ?? 0);
     h2 = Number(m[3]);
     min2 = Number(m[4] ?? 0);
-  } else if ((m = take(/\b(?:o|at) pol (\w+)\b/)) && ORD[m[1]]) {
+  } else if ((m = take(/\b(?:(?:o|v|at) )?(?:w?po[lł] do|pul|pol) (\w+)\b/)) && ORD[m[1]]) {
     h = ORD[m[1]] - 1;
     min = 30;
-  } else if ((m = take(/\b(?:o|at) (\d{1,2})(?:[:.](\d{2}))?(?: ?(?:hod(?:ine|in)?|h|am|pm))?\b/))) {
+  } else if ((m = take(/\b(?:o|v|at) (\d{1,2})(?:[:.](\d{2}))?(?: ?(?:hod(?:ine|in|iny)?|godz(?:inie)?|h|am|pm))?\b/))) {
     h = Number(m[1]);
     min = Number(m[2] ?? 0);
     if (/pm/.test(m[0]) && h < 12) h += 12;
-  } else if ((m = take(/\b(?:o|at) (\w+)(?: hodine)?\b/)) && ORD[m[1]]) h = ORD[m[1]];
-  const pm = take(/\b(poobede|popoludni|vecer|afternoon|evening|in the evening|pm)\b/);
-  take(/\b(rano|doobeda|dopoludnia|morning|am)\b/);
+  } else if ((m = take(/\b(?:o|v|at) (\w+)(?: hodine| hodin| godzinie)?\b/)) && ORD[m[1]]) h = ORD[m[1]];
+  const pm = take(/\b(poobede|popoludni|odpoledne|po po[lł]udniu|vecer|wieczorem|afternoon|evening|in the evening|pm)\b/);
+  take(/\b(rano|doobeda|dopoludnia|dopoledne|przed po[lł]udniem|morning|am)\b/);
   if (h !== null && pm && h < 12) h += 12;
   if (h2 !== null && pm && h2 < 12) h2 += 12;
   // „o 3“ bez upresnenia – pracovný čas skôr poobede
@@ -128,7 +135,7 @@ export function parseEvent(text: string, now = new Date()): Parsed {
     .join('')
     .replace(/\s+/g, ' ')
     .replace(/^[\s,.\-–]+|[\s,.\-–]+$/g, '')
-    .replace(/^(a|mam|mám|treba|pridaj|pripomeň|pripomen|add|remind me( to)?)\s+/i, '')
+    .replace(/^(a|mam|mám|treba|pridaj|pripomeň|pripomen|přidej|připomeň|dodaj|przypomnij|add|remind me( to)?)\s+/i, '')
     .trim();
   title = title.charAt(0).toLocaleUpperCase('sk') + title.slice(1);
   return { title, start, end, allDay, hasDate, hasTime };

@@ -12,7 +12,7 @@ import { $, S, canRedo, canUndo, doRedo, doUndo, emit, esc, on, post, resetHisto
 import { closeSheet, fontPicker, listSheet, openSheet, pickColor, sizePicker, toast } from './ui';
 import { bindCanvas, cleanHtml, drawSel, enterEdit, execText, exitEdit, layoutStage, renderCanvas, renderThumbs, rerenderEl, select, setPending, stripInline, txNode, updateThumb } from './canvas';
 import { startShow, setExternal, stopShow, gotoStep, setBlack, next as showNext, prev as showPrev } from './present';
-import { buildTemplate } from './templates';
+import { buildTemplate, setTemplateLang } from './templates';
 import { EN_SLIDES } from './en';
 
 const FONT_BASE: string = (window as any).__FONT_BASE ?? './fonts/';
@@ -1371,7 +1371,10 @@ async function load(m: any) {
       $('#title').innerHTML = `<b>${esc(S.name)}</b><small>Otváram súbor PowerPoint…</small>`;
       const { fromPptx } = await import('./pptxImport');
       S.deck = await fromPptx(m.pptxB64);
-    } else if (m.template) S.deck = buildTemplate(m.template, m.theme);
+    } else if (m.template) {
+      setTemplateLang(m.lang);
+      S.deck = buildTemplate(m.template, m.theme);
+    }
     else S.deck = newDeck();
   } catch (e: any) {
     post({ type: 'openFailed', message: String(e?.message ?? e) });

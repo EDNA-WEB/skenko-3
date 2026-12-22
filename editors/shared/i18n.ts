@@ -2,6 +2,9 @@
 // Zdrojové texty sú po slovensky; keď appka pošle lang: 'en', prekladač prejde celé rozhranie
 // (texty, title, placeholder, hlásenia) a sleduje ho aj pri každej zmene. Obsah dokumentu sa neprekladá.
 
+import { CS } from './i18n_cs';
+import { PL } from './i18n_pl';
+
 const EN: Record<string, string> = {
   'Prejsť na bunku': 'Go to cell', 'Hárok s týmto názvom už existuje': 'A sheet with this name already exists', 'Odstrániť': 'Delete', 'OK': 'OK', 'Skryť riadky': 'Hide rows', 'Skryť stĺpce': 'Hide columns',
   'Zobraziť skryté riadky a stĺpce': 'Unhide rows and columns', 'Otvoriť odkaz': 'Open link', 'Odkaz sa nepodarilo otvoriť.': 'The link could not be opened.',
@@ -194,18 +197,99 @@ const PATTERNS: [RegExp, (...m: string[]) => string][] = [
   [/^Hárok(\d+)$/, (n) => `Sheet${n}`],
 ];
 
-export let lang: 'sk' | 'en' = 'sk';
+const nCS = (n: string, a: string, b: string, c: string) => `${n} ${+n === 1 ? a : +n >= 2 && +n <= 4 ? b : c}`;
+const nPL = (n: string, a: string, b: string, c: string) => {
+  const k = +n;
+  return `${n} ${k === 1 ? a : k % 10 >= 2 && k % 10 <= 4 && (k % 100 < 12 || k % 100 > 14) ? b : c}`;
+};
+type Pat = [RegExp, (...m: string[]) => string][];
+const PATTERNS_CS: Pat = [
+  [new RegExp(`^(\\d+) ${PAGES}$`), (n) => nCS(n, 'strana', 'strany', 'stran')],
+  [/^(\d+) (hárok|hárky|hárkov)$/, (n) => nCS(n, 'list', 'listy', 'listů')],
+  [/^(\d+) slov$/, (n) => `${n} slov`],
+  [/^(\d+) znakov$/, (n) => `${n} znaků`],
+  [/^strana (\d+) z (\d+)$/, (a, b) => `strana ${a} z ${b}`],
+  [/^Strana (\d+) z (\d+)$/, (a, b) => `Strana ${a} z ${b}`],
+  [/^Strana (\d+)$/, (a) => `Strana ${a}`],
+  [/^Toto PDF je formulár \((\d+) (?:polia|polí)\)\. Ťukni do modrých polí a vyplň ich\.$/, (n) => `Toto PDF je formulář (${nCS(n, 'pole', 'pole', 'polí')}). Ťukni do modrých polí a vyplň je.`],
+  [new RegExp(`^Uložiť PDF \\((\\d+) ${PAGES}\\)$`), (n) => `Uložit PDF (${nCS(n, 'strana', 'strany', 'stran')})`],
+  [/^Spracúvam (\d+) \/ (\d+)…$/, (a, b) => `Zpracovávám ${a} / ${b}…`],
+  [/^Skopírované \((\d+) × (\d+)\)$/, (a, b) => `Zkopírováno (${a} × ${b})`],
+  [/^počet (\d+)$/, (n) => `počet ${n}`],
+  [/^Odstrániť hárok „(.*)“\?$/, (n) => `Odstranit list „${n}“?`],
+  [/^(\d+)\+ najpoužívanejších, spolu viac ako 170$/, (n) => `${n}+ nejpoužívanějších, celkem přes 170`],
+  [/^Filter: (.*)$/, (x) => `Filtr: ${x}`],
+  [/^Existujúce pravidlá \((\d+)\)$/, (n) => `Existující pravidla (${n})`],
+  [/^Bunky (.*) budú mať zoznam na výber\.$/, (x) => `Buňky ${x} budou mít seznam na výběr.`],
+  [/^Odstránené duplicity: (\d+)$/, (n) => `Odstraněné duplicity: ${n}`],
+  [/^Nahradené: (\d+)×$/, (n) => `Nahrazeno: ${n}×`],
+  [/^Komentáre \((\d+)\)$/, (n) => `Komentáře (${n})`],
+  [/^Údaje: (.*)$/, (x) => `Data: ${x}`],
+  [/^Oblasť: (.*)$/, (x) => `Oblast: ${x}`],
+  [/^Chyba: (.*)$/s, (x) => `Chyba: ${x}`],
+  [/^Súbor sa nepodarilo otvoriť: (.*)$/s, (x) => `Soubor se nepodařilo otevřít: ${x}`],
+  [/^PDF sa nepodarilo otvoriť: (.*)$/s, (x) => `PDF se nepodařilo otevřít: ${x}`],
+  [/^Chyba pri vytváraní \.docx: (.*)$/s, (x) => `Chyba při vytváření .docx: ${x}`],
+  [/^(.*) cm všade$/, (x) => `${x} cm všude`],
+  [/^(.*) cm zľava\/sprava$/, (x) => `${x} cm zleva/zprava`],
+  [/^Hárok (\d+): ([\s\S]*)$/, (n, x) => `List ${n}: ${tr(x)}`],
+  [/^Dokument (\d+)$/, (n) => `Dokument ${n}`],
+  [/^Tabuľka (\d+)$/, (n) => `Tabulka ${n}`],
+  [/^Hárok(\d+)$/, (n) => `List${n}`],
+  [/^snímka (\d+) z (\d+)$/, (a, b) => `snímek ${a} z ${b}`],
+  [/^Snímka (\d+)$/, (a) => `Snímek ${a}`],
+];
+const PATTERNS_PL: Pat = [
+  [new RegExp(`^(\\d+) ${PAGES}$`), (n) => nPL(n, 'strona', 'strony', 'stron')],
+  [/^(\d+) (hárok|hárky|hárkov)$/, (n) => nPL(n, 'arkusz', 'arkusze', 'arkuszy')],
+  [/^(\d+) slov$/, (n) => nPL(n, 'słowo', 'słowa', 'słów')],
+  [/^(\d+) znakov$/, (n) => nPL(n, 'znak', 'znaki', 'znaków')],
+  [/^strana (\d+) z (\d+)$/, (a, b) => `strona ${a} z ${b}`],
+  [/^Strana (\d+) z (\d+)$/, (a, b) => `Strona ${a} z ${b}`],
+  [/^Strana (\d+)$/, (a) => `Strona ${a}`],
+  [/^Toto PDF je formulár \((\d+) (?:polia|polí)\)\. Ťukni do modrých polí a vyplň ich\.$/, (n) => `Ten PDF jest formularzem (${nPL(n, 'pole', 'pola', 'pól')}). Stuknij niebieskie pola i wypełnij je.`],
+  [new RegExp(`^Uložiť PDF \\((\\d+) ${PAGES}\\)$`), (n) => `Zapisz PDF (${nPL(n, 'strona', 'strony', 'stron')})`],
+  [/^Spracúvam (\d+) \/ (\d+)…$/, (a, b) => `Przetwarzam ${a} / ${b}…`],
+  [/^Skopírované \((\d+) × (\d+)\)$/, (a, b) => `Skopiowano (${a} × ${b})`],
+  [/^počet (\d+)$/, (n) => `liczba ${n}`],
+  [/^Odstrániť hárok „(.*)“\?$/, (n) => `Usunąć arkusz „${n}”?`],
+  [/^(\d+)\+ najpoužívanejších, spolu viac ako 170$/, (n) => `${n}+ najczęściej używanych, łącznie ponad 170`],
+  [/^Filter: (.*)$/, (x) => `Filtr: ${x}`],
+  [/^Existujúce pravidlá \((\d+)\)$/, (n) => `Istniejące reguły (${n})`],
+  [/^Bunky (.*) budú mať zoznam na výber\.$/, (x) => `Komórki ${x} otrzymają listę wyboru.`],
+  [/^Odstránené duplicity: (\d+)$/, (n) => `Usunięte duplikaty: ${n}`],
+  [/^Nahradené: (\d+)×$/, (n) => `Zamieniono: ${n}×`],
+  [/^Komentáre \((\d+)\)$/, (n) => `Komentarze (${n})`],
+  [/^Údaje: (.*)$/, (x) => `Dane: ${x}`],
+  [/^Oblasť: (.*)$/, (x) => `Zakres: ${x}`],
+  [/^Chyba: (.*)$/s, (x) => `Błąd: ${x}`],
+  [/^Súbor sa nepodarilo otvoriť: (.*)$/s, (x) => `Nie udało się otworzyć pliku: ${x}`],
+  [/^PDF sa nepodarilo otvoriť: (.*)$/s, (x) => `Nie udało się otworzyć PDF: ${x}`],
+  [/^Chyba pri vytváraní \.docx: (.*)$/s, (x) => `Błąd tworzenia .docx: ${x}`],
+  [/^(.*) cm všade$/, (x) => `${x} cm wszędzie`],
+  [/^(.*) cm zľava\/sprava$/, (x) => `${x} cm z lewej/prawej`],
+  [/^Hárok (\d+): ([\s\S]*)$/, (n, x) => `Arkusz ${n}: ${tr(x)}`],
+  [/^Dokument (\d+)$/, (n) => `Dokument ${n}`],
+  [/^Tabuľka (\d+)$/, (n) => `Arkusz ${n}`],
+  [/^Hárok(\d+)$/, (n) => `Arkusz${n}`],
+  [/^snímka (\d+) z (\d+)$/, (a, b) => `slajd ${a} z ${b}`],
+  [/^Snímka (\d+)$/, (a) => `Slajd ${a}`],
+];
+
+export let lang: 'sk' | 'en' | 'cs' | 'pl' = 'sk';
+let DICT: Record<string, string> = EN;
+let PATS = PATTERNS;
 
 /** Preloží jeden text (presná zhoda, časti oddelené „ · “ alebo vzor). */
 export function tr(s: string): string {
-  if (lang !== 'en' || !s) return s;
+  if (lang === 'sk' || !s) return s;
   const lead = s.match(/^\s*/)![0],
     trail = s.match(/\s*$/)![0];
   const core = s.trim();
   if (!core) return s;
   const one = (x: string): string | null => {
-    if (EN[x] !== undefined) return EN[x];
-    for (const [re, f] of PATTERNS) {
+    if (DICT[x] !== undefined) return DICT[x];
+    for (const [re, f] of PATS) {
       const m = x.match(re);
       if (m) return f(...m.slice(1));
     }
@@ -270,12 +354,16 @@ function attrs(el: Element) {
  * Zapne preklad celého rozhrania. `exclude` = CSS selektor oblastí s obsahom dokumentu,
  * ktoré sa prekladať nesmú (text dokumentu, bunky tabuľky, strany PDF).
  */
-export function setLang(l: string | undefined, exclude = '', extra: Record<string, string> = {}) {
-  if (l !== 'en' || lang === 'en') return;
-  lang = 'en';
-  Object.assign(EN, extra);
+export function setLang(l: string | undefined, exclude = '', extra: Record<string, string> = {}, extraByLang: Partial<Record<'cs' | 'pl', Record<string, string>>> = {}) {
+  if ((l !== 'en' && l !== 'cs' && l !== 'pl') || lang !== 'sk') return;
+  lang = l;
+  if (l === 'en') Object.assign(EN, extra);
+  else {
+    DICT = { ...(l === 'cs' ? CS : PL), ...(extraByLang[l] ?? {}) };
+    PATS = l === 'cs' ? PATTERNS_CS : PATTERNS_PL;
+  }
   skip = exclude;
-  document.documentElement.lang = 'en';
+  document.documentElement.lang = l;
   walk(document.body);
   new MutationObserver((list) => {
     for (const m of list) {

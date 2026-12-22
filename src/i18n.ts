@@ -1,24 +1,37 @@
 import { Alert } from 'react-native';
 import { UI } from './theme';
+import { CS } from './i18n_cs';
+import { PL } from './i18n_pl';
 
 /**
- * Preklady SKENKO. Appka je napísaná po slovensky; v angličtine sa každý text
- * automaticky preloží cez tento slovník (komponent T, Alert, zástupné texty).
- * Dynamické texty (počty strán, dátumy…) riešia vzory v PATTERNS.
+ * Preklady SKENKO. Appka je napísaná po slovensky; v iných jazykoch sa každý text
+ * automaticky preloží cez slovník (komponent T, Alert, zástupné texty).
+ * Dynamické texty (počty strán, dátumy…) riešia vzory PATTERNS_*.
  */
-function deviceLang(): 'sk' | 'en' {
+export type Lang = 'sk' | 'en' | 'cs' | 'pl';
+function deviceLang(): Lang {
   try {
     const loc = Intl.DateTimeFormat().resolvedOptions().locale || 'en';
-    return /^(sk|cs)\b/i.test(loc) ? 'sk' : 'en';
+    if (/^sk\b/i.test(loc)) return 'sk';
+    if (/^cs\b/i.test(loc)) return 'cs';
+    if (/^pl\b/i.test(loc)) return 'pl';
+    return 'en';
   } catch {
     return 'en';
   }
 }
-export const LANG: 'sk' | 'en' = UI.lang === 'system' ? deviceLang() : UI.lang;
+export const LANG: Lang = UI.lang === 'system' ? deviceLang() : (UI.lang as Lang);
 export const isEN = LANG === 'en';
-export const LOCALE = isEN ? 'en-GB' : 'sk-SK';
+export const isSK = LANG === 'sk';
+export const LOCALE = ({ sk: 'sk-SK', en: 'en-GB', cs: 'cs-CZ', pl: 'pl-PL' } as const)[LANG];
+/** Kód jazyka pre rozpoznávanie reči. */
+export const SPEECH_LANG = ({ sk: 'sk-SK', en: 'en-US', cs: 'cs-CZ', pl: 'pl-PL' } as const)[LANG];
 
 const EN: Record<string, string> = {
+  "Bez registrácie a bez reklám. Všetko ostáva iba v tvojom telefóne.": "No sign-up and no ads. Everything stays on your phone.",
+  "Zatiaľ tu nič nie je.": "Nothing here yet.",
+  "Ťukni na „Nový sken“ a naskenuj prvý dokument.": "Tap “New scan” and scan your first document.",
+
   'Prezentácia': 'Presentation', 'Nová prezentácia': 'New presentation', 'Otvoriť .pptx': 'Open .pptx', 'Moje prezentácie': 'My presentations',
   'Snímky, motívy, prechody a animácie ako v PowerPointe – a prezentovanie priamo z telefónu.': 'Slides, themes, transitions and animations like in PowerPoint – and presenting straight from your phone.',
   'Začni prázdnou prezentáciou, vyber šablónu alebo otvor PowerPoint (.pptx) z telefónu.': 'Start with a blank presentation, pick a template or open a PowerPoint file (.pptx) from your phone.',
@@ -730,7 +743,7 @@ const EN: Record<string, string> = {
 };
 
 // texty s premennými (počty, mená, dátumy)
-const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+const PATTERNS_EN: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Súbor sa nepodarilo otvoriť: ([\s\S]*)$/, (m) => `Could not open the file: ${m[1]}`],
   [/^Hárok (\d+)$/, (m) => `Sheet ${m[1]}`],
   [/^Hárok (\d+): ([\s\S]*)$/, (m) => `Sheet ${m[1]}: ${tr(m[2])}`],
@@ -783,15 +796,130 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^(\d+) kB$/, (m) => `${m[1]} kB`],
 ];
 
+
+const csN = (n: string, a: string, b: string, c: string) => `${n} ${+n === 1 ? a : +n >= 2 && +n <= 4 ? b : c}`;
+const plN = (n: string, a: string, b: string, c: string) => {
+  const k = +n;
+  return `${n} ${k === 1 ? a : k % 10 >= 2 && k % 10 <= 4 && (k % 100 < 12 || k % 100 > 14) ? b : c}`;
+};
+type P = [RegExp, (m: RegExpMatchArray) => string][];
+const PATTERNS_CS: P = [
+  [/^Súbor sa nepodarilo otvoriť: ([\s\S]*)$/, (m) => `Soubor se nepodařilo otevřít: ${m[1]}`],
+  [/^Hárok (\d+)$/, (m) => `List ${m[1]}`],
+  [/^Hárok (\d+): ([\s\S]*)$/, (m) => `List ${m[1]}: ${tr(m[2])}`],
+  [/^Doklad (.+)$/, (m) => `Doklad ${m[1]}`],
+  [/^Prezentácia (.+)$/, (m) => `Prezentace ${m[1]}`],
+  [/^Tabuľka zo skenu (.+)$/, (m) => `Tabulka ze skenu ${m[1]}`],
+  [/^Výsledky testu (.+)$/, (m) => `Výsledky testu ${m[1]}`],
+  [/^Zadané: (\d+) \/ (\d+)$/, (m) => `Zadáno: ${m[1]} / ${m[2]}`],
+  [/^Jazyk textu: (.+)$/, (m) => `Jazyk textu: ${m[1]}`],
+  [/^(\d+) \/ (\d+) · (\d+) %$/, (m) => m[0]],
+  [/^Dnes (\d+:\d+)$/, (m) => `Dnes ${m[1]}`],
+  [/^Včera (\d+:\d+)$/, (m) => `Včera ${m[1]}`],
+  [/^(\d+) (strana|strany|strán|stranu)$/, (m) => csN(m[1], 'strana', 'strany', 'stran')],
+  [/^(\d+)\/(\d+) úloh$/, (m) => `${m[1]}/${m[2]} úkolů`],
+  [/^Zaznamenané chyby: (\d+)\. (.*)$/, (m) => `Zaznamenané chyby: ${m[1]}. ${tr(m[2])}`],
+  [/^Pripravujem zálohu… (\d+) %$/, (m) => `Připravuji zálohu… ${m[1]} %`],
+  [/^Obnovujem… (\d+) %$/, (m) => `Obnovuji… ${m[1]} %`],
+  [/^(\d+) skenov · (\d+) PDF · (\d+) dokumentov · (\d+) tabuliek · (\d+) prezentácií · (\d+) poznámok · (.+)$/, (m) => `${m[1]} skenů · ${m[2]} PDF · ${m[3]} dokumentů · ${m[4]} tabulek · ${m[5]} prezentací · ${m[6]} poznámek · ${m[7]}`],
+  [/^(.+) o (\d+) (dni|dní)$/, (m) => `${tr(m[1])} za ${m[2]} ${+m[2] <= 4 ? 'dny' : 'dní'}`],
+  [/^(\d+) (poznámka|poznámky|poznámok)$/, (m) => csN(m[1], 'poznámka', 'poznámky', 'poznámek')],
+  [/^(\d+) (prezentácia|prezentácie|prezentácií)$/, (m) => csN(m[1], 'prezentace', 'prezentace', 'prezentací')],
+  [/^Nahrávka (\d+:\d+.*)$/, (m) => `Nahrávka ${m[1]}`],
+  [/^(\d+) (snímka|snímky|snímok)$/, (m) => csN(m[1], 'snímek', 'snímky', 'snímků')],
+  [/^(\d+) (hárok|hárky|hárkov)$/, (m) => csN(m[1], 'list', 'listy', 'listů')],
+  [/^(\d+) (dokument|dokumenty|dokumentov)$/, (m) => csN(m[1], 'dokument', 'dokumenty', 'dokumentů')],
+  [/^(\d+) (tabuľka|tabuľky|tabuliek)$/, (m) => csN(m[1], 'tabulka', 'tabulky', 'tabulek')],
+  [/^(\d+) (súbor|súbory|súborov)$/, (m) => csN(m[1], 'soubor', 'soubory', 'souborů')],
+  [/^(\d+) (skenov|sken|skeny)$/, (m) => csN(m[1], 'sken', 'skeny', 'skenů')],
+  [/^(\d+) slov$/, (m) => `${m[1]} slov`],
+  [/^Strana (\d+) z (\d+)$/, (m) => `Strana ${m[1]} z ${m[2]}`],
+  [/^Strana (\d+)$/, (m) => `Strana ${m[1]}`],
+  [/^Zmazať „(.+)“\?$/, (m) => `Smazat „${m[1]}“?`],
+  [/^Zmazať stranu (\d+)\?$/, (m) => `Smazat stranu ${m[1]}?`],
+  [/^Zmazať (\d+) (stranu|strany)\?$/, (m) => `Smazat ${m[1]} ${m[1] === '1' ? 'stranu' : 'strany'}?`],
+  [/^Naskenované strany \((\d+)\) sa neuložia\.$/, (m) => `Naskenované strany (${m[1]}) se neuloží.`],
+  [/^(.+) \(kópia\)$/, (m) => `${m[1]} (kopie)`],
+  [/^Vybrané: (\d+) z (\d+)$/, (m) => `Vybráno: ${m[1]} z ${m[2]}`],
+  [/^(\d+) vybrané$/, (m) => `${m[1]} vybráno`],
+  [/^Text strany (\d+) je v schránke\.$/, (m) => `Text strany ${m[1]} je ve schránce.`],
+  [/^Vytvorená kópia „(.+)“\.$/, (m) => `Vytvořena kopie „${m[1]}“.`],
+  [/^Nové PDF „(.+)“ má (.+)\.$/, (m) => `Nové PDF „${m[1]}“ má ${tr(m[2])}.`],
+  [/^Najprv ťukni na strany, ktoré chceš (.+)\.$/, (m) => `Nejprve ťukni na strany, které chceš ${tr(m[1])}.`],
+  [/^(.+) sa nepodarilo\.\n\n([\s\S]*)$/, (m) => `${tr(m[1] + '…').replace(/…$/, '')} – nepodařilo se.\n\n${m[2]}`],
+  [/^Spojené PDF \((\d+)\)$/, (m) => `Spojené PDF (${m[1]})`],
+  [/^Dokument (\d+)$/, (m) => `Dokument ${m[1]}`],
+  [/^Tabuľka (\d+)$/, (m) => `Tabulka ${m[1]}`],
+  [/^PDF z fotiek (.+)$/, (m) => `PDF z fotek ${m[1]}`],
+  [/^Nové PDF (.+)$/, (m) => `Nové PDF ${m[1]}`],
+  [/^(.+) – časť$/, (m) => `${m[1]} – část`],
+  [/^(\d+) kB$/, (m) => `${m[1]} kB`],
+];
+const PATTERNS_PL: P = [
+  [/^Súbor sa nepodarilo otvoriť: ([\s\S]*)$/, (m) => `Nie udało się otworzyć pliku: ${m[1]}`],
+  [/^Hárok (\d+)$/, (m) => `Arkusz ${m[1]}`],
+  [/^Hárok (\d+): ([\s\S]*)$/, (m) => `Arkusz ${m[1]}: ${tr(m[2])}`],
+  [/^Doklad (.+)$/, (m) => `Dokument ${m[1]}`],
+  [/^Prezentácia (.+)$/, (m) => `Prezentacja ${m[1]}`],
+  [/^Tabuľka zo skenu (.+)$/, (m) => `Tabela ze skanu ${m[1]}`],
+  [/^Výsledky testu (.+)$/, (m) => `Wyniki testu ${m[1]}`],
+  [/^Zadané: (\d+) \/ (\d+)$/, (m) => `Wprowadzono: ${m[1]} / ${m[2]}`],
+  [/^Jazyk textu: (.+)$/, (m) => `Język tekstu: ${m[1]}`],
+  [/^(\d+) \/ (\d+) · (\d+) %$/, (m) => m[0]],
+  [/^Dnes (\d+:\d+)$/, (m) => `Dziś ${m[1]}`],
+  [/^Včera (\d+:\d+)$/, (m) => `Wczoraj ${m[1]}`],
+  [/^(\d+) (strana|strany|strán|stranu)$/, (m) => plN(m[1], 'strona', 'strony', 'stron')],
+  [/^(\d+)\/(\d+) úloh$/, (m) => `${m[1]}/${m[2]} zadań`],
+  [/^Zaznamenané chyby: (\d+)\. (.*)$/, (m) => `Zapisane błędy: ${m[1]}. ${tr(m[2])}`],
+  [/^Pripravujem zálohu… (\d+) %$/, (m) => `Przygotowuję kopię… ${m[1]} %`],
+  [/^Obnovujem… (\d+) %$/, (m) => `Przywracam… ${m[1]} %`],
+  [/^(\d+) skenov · (\d+) PDF · (\d+) dokumentov · (\d+) tabuliek · (\d+) prezentácií · (\d+) poznámok · (.+)$/, (m) => `skany: ${m[1]} · PDF: ${m[2]} · dokumenty: ${m[3]} · arkusze: ${m[4]} · prezentacje: ${m[5]} · notatki: ${m[6]} · ${m[7]}`],
+  [/^(.+) o (\d+) (dni|dní)$/, (m) => `${tr(m[1])} za ${m[2]} dni`],
+  [/^(\d+) (poznámka|poznámky|poznámok)$/, (m) => plN(m[1], 'notatka', 'notatki', 'notatek')],
+  [/^(\d+) (prezentácia|prezentácie|prezentácií)$/, (m) => plN(m[1], 'prezentacja', 'prezentacje', 'prezentacji')],
+  [/^Nahrávka (\d+:\d+.*)$/, (m) => `Nagranie ${m[1]}`],
+  [/^(\d+) (snímka|snímky|snímok)$/, (m) => plN(m[1], 'slajd', 'slajdy', 'slajdów')],
+  [/^(\d+) (hárok|hárky|hárkov)$/, (m) => plN(m[1], 'arkusz', 'arkusze', 'arkuszy')],
+  [/^(\d+) (dokument|dokumenty|dokumentov)$/, (m) => plN(m[1], 'dokument', 'dokumenty', 'dokumentów')],
+  [/^(\d+) (tabuľka|tabuľky|tabuliek)$/, (m) => plN(m[1], 'arkusz', 'arkusze', 'arkuszy')],
+  [/^(\d+) (súbor|súbory|súborov)$/, (m) => plN(m[1], 'plik', 'pliki', 'plików')],
+  [/^(\d+) (skenov|sken|skeny)$/, (m) => plN(m[1], 'skan', 'skany', 'skanów')],
+  [/^(\d+) slov$/, (m) => plN(m[1], 'słowo', 'słowa', 'słów')],
+  [/^Strana (\d+) z (\d+)$/, (m) => `Strona ${m[1]} z ${m[2]}`],
+  [/^Strana (\d+)$/, (m) => `Strona ${m[1]}`],
+  [/^Zmazať „(.+)“\?$/, (m) => `Usunąć „${m[1]}”?`],
+  [/^Zmazať stranu (\d+)\?$/, (m) => `Usunąć stronę ${m[1]}?`],
+  [/^Zmazať (\d+) (stranu|strany)\?$/, (m) => `Usunąć ${plN(m[1], 'stronę', 'strony', 'stron')}?`],
+  [/^Naskenované strany \((\d+)\) sa neuložia\.$/, (m) => `Zeskanowane strony (${m[1]}) nie zostaną zapisane.`],
+  [/^(.+) \(kópia\)$/, (m) => `${m[1]} (kopia)`],
+  [/^Vybrané: (\d+) z (\d+)$/, (m) => `Wybrano: ${m[1]} z ${m[2]}`],
+  [/^(\d+) vybrané$/, (m) => `Wybrano: ${m[1]}`],
+  [/^Text strany (\d+) je v schránke\.$/, (m) => `Tekst strony ${m[1]} jest w schowku.`],
+  [/^Vytvorená kópia „(.+)“\.$/, (m) => `Utworzono kopię „${m[1]}”.`],
+  [/^Nové PDF „(.+)“ má (.+)\.$/, (m) => `Nowy PDF „${m[1]}” ma ${tr(m[2])}.`],
+  [/^Najprv ťukni na strany, ktoré chceš (.+)\.$/, (m) => `Najpierw stuknij strony, które chcesz ${tr(m[1])}.`],
+  [/^(.+) sa nepodarilo\.\n\n([\s\S]*)$/, (m) => `${tr(m[1] + '…').replace(/…$/, '')} – nie powiodło się.\n\n${m[2]}`],
+  [/^Spojené PDF \((\d+)\)$/, (m) => `Połączony PDF (${m[1]})`],
+  [/^Dokument (\d+)$/, (m) => `Dokument ${m[1]}`],
+  [/^Tabuľka (\d+)$/, (m) => `Arkusz ${m[1]}`],
+  [/^PDF z fotiek (.+)$/, (m) => `PDF ze zdjęć ${m[1]}`],
+  [/^Nové PDF (.+)$/, (m) => `Nowy PDF ${m[1]}`],
+  [/^(.+) – časť$/, (m) => `${m[1]} – część`],
+  [/^(\d+) kB$/, (m) => `${m[1]} kB`],
+];
+const DICT: Record<Lang, Record<string, string> | null> = { sk: null, en: null as any, cs: CS, pl: PL };
+const PATS: Record<Lang, P> = { sk: [], en: [], cs: PATTERNS_CS, pl: PATTERNS_PL };
+
 const cache = new Map<string, string>();
 /** Preloží text do angličtiny (v slovenčine vráti text bez zmeny). */
 export function tr(s: string): string {
-  if (!isEN || !s) return s;
+  if (isSK || !s) return s;
   const hit = cache.get(s);
   if (hit !== undefined) return hit;
-  let out = EN[s] ?? EN[s.trim()];
+  const D = DICT[LANG] ?? EN;
+  let out = D[s] ?? D[s.trim()];
   if (out === undefined) {
-    for (const [re, f] of PATTERNS) {
+    for (const [re, f] of LANG === 'en' ? PATTERNS_EN : PATS[LANG]) {
       const m = s.match(re);
       if (m) {
         out = f(m);
@@ -808,7 +936,7 @@ export function tr(s: string): string {
 
 /** Preklad detí komponentu Text (reťazce aj zoznamy reťazcov). */
 export function trChildren(ch: any): any {
-  if (!isEN) return ch;
+  if (isSK) return ch;
   if (typeof ch === 'string') return tr(ch);
   if (Array.isArray(ch)) {
     // zložený text bez vnorených prvkov – preložiť ako celok
@@ -821,7 +949,7 @@ export function trChildren(ch: any): any {
 let installed = false;
 /** Prekladá aj systémové okná (Alert). */
 export function installI18n() {
-  if (installed || !isEN) return;
+  if (installed || isSK) return;
   installed = true;
   const orig = Alert.alert;
   Alert.alert = (title: string, message?: string, buttons?: any[], options?: any) =>

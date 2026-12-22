@@ -42,7 +42,7 @@ export default function OcrResult() {
       .then((l) => {
         setSrc(l);
         // prekladaj do jazyka appky; ak je text už v ňom, tak do angličtiny / slovenčiny
-        const mine = LANG === 'en' ? 'en' : 'sk';
+        const mine = LANG;
         if (data.translate) setTarget(l.split('-')[0] === mine ? (mine === 'en' ? 'sk' : 'en') : mine);
       })
       .catch(() => setSrc('und'));

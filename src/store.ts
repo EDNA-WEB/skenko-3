@@ -1,4 +1,4 @@
-import { isEN } from './i18n';
+import { LANG, LOCALE } from './i18n';
 import { Directory, File, Paths } from 'expo-file-system';
 import { useSyncExternalStore } from 'react';
 
@@ -109,7 +109,7 @@ export function newId() {
 export function nextDocName() {
   let n = 1;
   const names = new Set(docs.map((d) => d.name));
-  const base = isEN ? 'Document' : 'Dokument';
+  const base = LANG === 'en' ? 'Document' : 'Dokument';
   while (names.has(`${base} ${n}`)) n++;
   return `${base} ${n}`;
 }
@@ -178,6 +178,6 @@ export function formatDate(ts: number) {
   const y = new Date(now);
   y.setDate(now.getDate() - 1);
   if (d.toDateString() === y.toDateString()) return `Včera ${hm}`;
-  if (isEN) return d.toLocaleDateString('en-GB', d.getFullYear() !== now.getFullYear() ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' });
+  if (LANG !== 'sk') return d.toLocaleDateString(LOCALE, d.getFullYear() !== now.getFullYear() ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' });
   return `${d.getDate()}. ${d.getMonth() + 1}. ${d.getFullYear() !== now.getFullYear() ? d.getFullYear() : ''}`.trim();
 }

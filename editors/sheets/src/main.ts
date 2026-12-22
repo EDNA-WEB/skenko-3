@@ -1772,7 +1772,7 @@ async function handle(m: any) {
       else if (m.csv) wb = csvToWb(m.csv);
       else {
         wb = template(m.template ?? 'blank');
-        if (m.lang === 'en') localizeTemplate(wb);
+        if (m.lang && m.lang !== 'sk') localizeTemplate(wb);
       }
       for (const s of wb.sheets) Object.assign(s, { ...newSheet(s.name), ...s });
       calc = new Calc(wb);

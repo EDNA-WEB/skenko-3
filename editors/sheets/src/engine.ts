@@ -108,6 +108,7 @@ export function toSlovakFormula(f: string) {
   return out;
 }
 let englishFormulas = false;
+let numLang = 'sk';
 /** Vzorec z Excelu v zápise appky (po slovensky ; a desatinná čiarka). */
 export const localFormula = (f: string) => (englishFormulas ? f : toSlovakFormula(f));
 /** Text bunky na úpravu – anglickému používateľovi ukážeme desatinnú bodku. */
@@ -118,6 +119,7 @@ export function rawForEdit(v: string | undefined) {
 }
 export function setFormulaLang(l: string | undefined) {
   englishFormulas = l === 'en';
+  numLang = l || 'sk';
 }
 
 /** Rozpozná číslo zadané po slovensky („1 250,5“, „25 %“, „12,90 €“, „17.12.2026“). */
@@ -163,7 +165,10 @@ export const NUMFMTS: [string, string, string][] = [
   ['text', 'Text', '00123'],
 ];
 const MON_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const MON = ['januára', 'februára', 'marca', 'apríla', 'mája', 'júna', 'júla', 'augusta', 'septembra', 'októbra', 'novembra', 'decembra'];
+const MON_SK = ['januára', 'februára', 'marca', 'apríla', 'mája', 'júna', 'júla', 'augusta', 'septembra', 'októbra', 'novembra', 'decembra'];
+const MON_CS = ['ledna', 'února', 'března', 'dubna', 'května', 'června', 'července', 'srpna', 'září', 'října', 'listopadu', 'prosince'];
+const MON_PL = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
+const monthsGen = () => (numLang === 'cs' ? MON_CS : numLang === 'pl' ? MON_PL : MON_SK);
 function grp(n: number, dec: number, th: boolean) {
   const neg = n < 0;
   const fixed = Math.abs(n).toFixed(dec);
@@ -174,7 +179,7 @@ function grp(n: number, dec: number, th: boolean) {
 export function formatValue(v: any, s?: Style): string {
   if (v === null || v === undefined || v === '') return '';
   const en = englishFormulas;
-  if (typeof v === 'boolean') return en ? (v ? 'TRUE' : 'FALSE') : v ? 'PRAVDA' : 'NEPRAVDA';
+  if (typeof v === 'boolean') return en ? (v ? 'TRUE' : 'FALSE') : numLang === 'pl' ? (v ? 'PRAWDA' : 'FAŁSZ') : v ? 'PRAVDA' : 'NEPRAVDA';
   if (typeof v === 'object' && v.error) return v.error;
   if (typeof v !== 'number') return String(v);
   const nf = s?.nf ?? 'general';
@@ -185,7 +190,7 @@ export function formatValue(v: any, s?: Style): string {
     case 'accounting': return '€\u00a0' + grp(v, dec ?? 2, true);
     case 'percent': return grp(v * 100, dec ?? 2, false) + (en ? '%' : '\u00a0%');
     case 'date': { const d = serialToDate(v); return en ? `${d.getUTCDate()}/${d.getUTCMonth() + 1}/${d.getUTCFullYear()}` : `${d.getUTCDate()}. ${d.getUTCMonth() + 1}. ${d.getUTCFullYear()}`; }
-    case 'datelong': { const d = serialToDate(v); return en ? `${d.getUTCDate()} ${MON_EN[d.getUTCMonth()]} ${d.getUTCFullYear()}` : `${d.getUTCDate()}. ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`; }
+    case 'datelong': { const d = serialToDate(v); return en ? `${d.getUTCDate()} ${MON_EN[d.getUTCMonth()]} ${d.getUTCFullYear()}` : `${d.getUTCDate()}${numLang === 'pl' ? '' : '.'} ${monthsGen()[d.getUTCMonth()]} ${d.getUTCFullYear()}`; }
     case 'time': { const mins = Math.round((v % 1) * 1440); return `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')}`; }
     case 'scientific': return v.toExponential(dec ?? 2).replace('.', en ? '.' : ',').toUpperCase().replace('E+', 'E+').replace(/E(\d)/, 'E+$1');
     case 'fraction': { const w = Math.trunc(v); const f = Math.abs(v - w); if (f < 1e-9) return String(w); let best = [0, 1], err = 1; for (let d = 1; d <= 16; d++) { const n = Math.round(f * d); if (Math.abs(f - n / d) < err) { err = Math.abs(f - n / d); best = [n, d]; } } return `${w ? w + ' ' : v < 0 ? '-' : ''}${best[0]}/${best[1]}`; }

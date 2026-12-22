@@ -2,7 +2,7 @@ import { Appearance } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 
 /** Nastavenia vzhľadu a jazyka – čítajú sa hneď pri štarte (synchrónne), aby sa farby a texty nastavili pred vykreslením. */
-export type UiPrefs = { theme: 'system' | 'light' | 'dark'; lang: 'system' | 'sk' | 'en'; onboarded: boolean };
+export type UiPrefs = { theme: 'system' | 'light' | 'dark'; lang: 'system' | 'sk' | 'en' | 'cs' | 'pl'; onboarded: boolean };
 const uiFile = new File(Paths.document, 'skenko-ui.json');
 export const UI: UiPrefs = { theme: 'system', lang: 'system', onboarded: false };
 try {

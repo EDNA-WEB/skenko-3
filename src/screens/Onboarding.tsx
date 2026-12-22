@@ -5,10 +5,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { F } from '../theme';
 import { T } from '../components/ui';
 import { BrandIcon } from '../brand/Logo';
-import { isEN } from '../i18n';
+import { LANG } from '../i18n';
 
 const Y = '#FFCC1A';
-const IMG = isEN
+const IMG = LANG !== 'sk'
   ? [require('../../assets/onboarding/en-scan.jpg'), require('../../assets/onboarding/en-sheets.jpg'), require('../../assets/onboarding/en-pdf.jpg')]
   : [require('../../assets/onboarding/sk-scan.jpg'), require('../../assets/onboarding/sk-sheets.jpg'), require('../../assets/onboarding/sk-pdf.jpg')];
 const SLIDES = [

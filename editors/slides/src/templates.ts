@@ -1,14 +1,22 @@
 // Šablóny novej prezentácie – hotový obsah, ktorý si používateľ len prepíše.
 import { Deck, El, makeSlide, themeById, uid } from './model';
 
-const p = (...l: string[]) => l.map((x) => `<p>${x}</p>`).join('');
-const ul = (...l: string[]) => `<ul>${l.map((x) => `<li><p>${x}</p></li>`).join('')}</ul>`;
+import { TPL_TR } from './tplText';
+
+let tplLang = -1;
+/** Jazyk obsahu šablón (en/cs/pl); slovenčina ostáva bez zmeny. */
+export function setTemplateLang(l?: string) {
+  tplLang = l === 'en' ? 0 : l === 'cs' ? 1 : l === 'pl' ? 2 : -1;
+}
+const L = (x: string) => (tplLang >= 0 ? TPL_TR[x]?.[tplLang] ?? x : x);
+const p = (...l: string[]) => l.map((x) => `<p>${L(x)}</p>`).join('');
+const ul = (...l: string[]) => `<ul>${l.map((x) => `<li><p>${L(x)}</p></li>`).join('')}</ul>`;
 
 function table(rows: string[][], y = 150, h = 260): El {
-  return { id: uid(), type: 'table', x: 60, y, w: 840, h, rows, tbl: { head: true, band: true, color: 'acc', size: 18 } };
+  return { id: uid(), type: 'table', x: 60, y, w: 840, h, rows: rows.map((r) => r.map(L)), tbl: { head: true, band: true, color: 'acc', size: 18 } };
 }
 function chart(labels: string[], series: { name: string; values: number[] }[], kind: 'col' | 'bar' | 'line' | 'pie' = 'col'): El {
-  return { id: uid(), type: 'chart', x: 80, y: 140, w: 800, h: 360, chart: { kind, labels, series, values: true } };
+  return { id: uid(), type: 'chart', x: 80, y: 140, w: 800, h: 360, chart: { kind, labels: labels.map(L), series: series.map((x) => ({ ...x, name: L(x.name) })), values: true } };
 }
 
 export const TEMPLATES: { id: string; name: string; theme: string; sub: string }[] = [

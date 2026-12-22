@@ -12,7 +12,7 @@ import { MODULES } from '../modules';
 import { nav } from '../nav';
 import { Block, LABELS, Note, adoptMedia, bid, deleteMedia, deleteNote, fmtDur, flushNotes, getNote, isEmpty, labelOf, mediaFile, noteText, noteTitle, noteToCells, noteToHtml, patchNote, useNotes } from '../notes';
 import { createOffice } from '../files';
-import { LANG, LOCALE, tr } from '../i18n';
+import { LANG, LOCALE, SPEECH_LANG, tr } from '../i18n';
 import { dictationAvailable, dictationFinish, dictationStart, dictationStop, onDictation } from '../../modules/skenko-native';
 
 const M = MODULES.notes;
@@ -216,11 +216,18 @@ const DICT_LANGS = [
   { code: 'pl-PL', name: 'Polski', flag: '🇵🇱' },
   { code: 'uk-UA', name: 'Українська', flag: '🇺🇦' },
 ];
-let lastLang = LANG === 'en' ? 'en-US' : 'sk-SK';
+let lastLang: string = SPEECH_LANG;
 
 const CMD: [RegExp, string][] = [
   [/(^|\s)(nový|novy) riadok(?=\s|$)/gi, '\n'],
   [/(^|\s)new line(?=\s|$)/gi, '\n'],
+  [/(^|\s)nový řádek(?=\s|$)/gi, '\n'],
+  [/(^|\s)(nowa linia|nowy wiersz|nowa linijka)(?=\s|$)/gi, '\n'],
+  [/(^|\s)(čárka|przecinek)(?=\s|$)/gi, ','],
+  [/(^|\s)(tečka|kropka)(?=\s|$)/gi, '.'],
+  [/(^|\s)(otazník|znak zapytania)(?=\s|$)/gi, '?'],
+  [/(^|\s)(vykřičník|wykrzyknik)(?=\s|$)/gi, '!'],
+  [/(^|\s)(dvojtečka|dwukropek)(?=\s|$)/gi, ':'],
   [/(^|\s)(čiarka|ciarka|comma)(?=\s|$)/gi, ','],
   [/(^|\s)(bodka|period|full stop)(?=\s|$)/gi, '.'],
   [/(^|\s)(otáznik|otaznik|question mark)(?=\s|$)/gi, '?'],
