@@ -3,7 +3,7 @@
 // (texty, title, placeholder, hlásenia) a sleduje ho aj pri každej zmene. Obsah dokumentu sa neprekladá.
 
 const EN: Record<string, string> = {
-  'Prejsť na bunku': 'Go to cell', 'Odstrániť': 'Delete', 'OK': 'OK', 'Skryť riadky': 'Hide rows', 'Skryť stĺpce': 'Hide columns',
+  'Prejsť na bunku': 'Go to cell', 'Hárok s týmto názvom už existuje': 'A sheet with this name already exists', 'Odstrániť': 'Delete', 'OK': 'OK', 'Skryť riadky': 'Hide rows', 'Skryť stĺpce': 'Hide columns',
   'Zobraziť skryté riadky a stĺpce': 'Unhide rows and columns', 'Otvoriť odkaz': 'Open link', 'Odkaz sa nepodarilo otvoriť.': 'The link could not be opened.',
   'PDF – všetky hárky': 'PDF – all sheets', 'celá tabuľka na tlač': 'whole workbook for printing',
   'Komentáre k bunkám sa nepodarilo načítať, zvyšok tabuľky je v poriadku.': 'Cell comments could not be loaded – the rest of the spreadsheet is fine.',

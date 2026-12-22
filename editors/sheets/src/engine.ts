@@ -110,6 +110,12 @@ export function toSlovakFormula(f: string) {
 let englishFormulas = false;
 /** Vzorec z Excelu v zápise appky (po slovensky ; a desatinná čiarka). */
 export const localFormula = (f: string) => (englishFormulas ? f : toSlovakFormula(f));
+/** Text bunky na úpravu – anglickému používateľovi ukážeme desatinnú bodku. */
+export function rawForEdit(v: string | undefined) {
+  if (!v) return '';
+  if (englishFormulas && /^-?\d[\d\u00a0 ]*,\d+( ?%)?$/.test(v)) return v.replace(/[\u00a0 ]/g, '').replace(',', '.');
+  return englishFormulas && v.startsWith('=') ? v : v;
+}
 export function setFormulaLang(l: string | undefined) {
   englishFormulas = l === 'en';
 }
@@ -156,17 +162,19 @@ export const NUMFMTS: [string, string, string][] = [
   ['scientific', 'Vedecký', '6,52E+03'],
   ['text', 'Text', '00123'],
 ];
+const MON_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const MON = ['januára', 'februára', 'marca', 'apríla', 'mája', 'júna', 'júla', 'augusta', 'septembra', 'októbra', 'novembra', 'decembra'];
 function grp(n: number, dec: number, th: boolean) {
   const neg = n < 0;
   const fixed = Math.abs(n).toFixed(dec);
   let [i, d] = fixed.split('.');
-  if (th) i = i.replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
-  return (neg ? '-' : '') + i + (d ? ',' + d : '');
+  if (th) i = i.replace(/\B(?=(\d{3})+(?!\d))/g, englishFormulas ? ',' : '\u00a0');
+  return (neg ? '-' : '') + i + (d ? (englishFormulas ? '.' : ',') + d : '');
 }
 export function formatValue(v: any, s?: Style): string {
   if (v === null || v === undefined || v === '') return '';
-  if (typeof v === 'boolean') return v ? 'PRAVDA' : 'NEPRAVDA';
+  const en = englishFormulas;
+  if (typeof v === 'boolean') return en ? (v ? 'TRUE' : 'FALSE') : v ? 'PRAVDA' : 'NEPRAVDA';
   if (typeof v === 'object' && v.error) return v.error;
   if (typeof v !== 'number') return String(v);
   const nf = s?.nf ?? 'general';
@@ -175,18 +183,18 @@ export function formatValue(v: any, s?: Style): string {
     case 'number': return grp(v, dec ?? 2, s?.th !== false);
     case 'currency': return grp(v, dec ?? 2, true) + '\u00a0€';
     case 'accounting': return '€\u00a0' + grp(v, dec ?? 2, true);
-    case 'percent': return grp(v * 100, dec ?? 2, false) + '\u00a0%';
-    case 'date': { const d = serialToDate(v); return `${d.getUTCDate()}. ${d.getUTCMonth() + 1}. ${d.getUTCFullYear()}`; }
-    case 'datelong': { const d = serialToDate(v); return `${d.getUTCDate()}. ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`; }
+    case 'percent': return grp(v * 100, dec ?? 2, false) + (en ? '%' : '\u00a0%');
+    case 'date': { const d = serialToDate(v); return en ? `${d.getUTCDate()}/${d.getUTCMonth() + 1}/${d.getUTCFullYear()}` : `${d.getUTCDate()}. ${d.getUTCMonth() + 1}. ${d.getUTCFullYear()}`; }
+    case 'datelong': { const d = serialToDate(v); return en ? `${d.getUTCDate()} ${MON_EN[d.getUTCMonth()]} ${d.getUTCFullYear()}` : `${d.getUTCDate()}. ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`; }
     case 'time': { const mins = Math.round((v % 1) * 1440); return `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')}`; }
-    case 'scientific': return v.toExponential(dec ?? 2).replace('.', ',').toUpperCase().replace('E+', 'E+').replace(/E(\d)/, 'E+$1');
+    case 'scientific': return v.toExponential(dec ?? 2).replace('.', en ? '.' : ',').toUpperCase().replace('E+', 'E+').replace(/E(\d)/, 'E+$1');
     case 'fraction': { const w = Math.trunc(v); const f = Math.abs(v - w); if (f < 1e-9) return String(w); let best = [0, 1], err = 1; for (let d = 1; d <= 16; d++) { const n = Math.round(f * d); if (Math.abs(f - n / d) < err) { err = Math.abs(f - n / d); best = [n, d]; } } return `${w ? w + ' ' : v < 0 ? '-' : ''}${best[0]}/${best[1]}`; }
     case 'text': return String(v);
     default: {
       if (dec !== undefined) return grp(v, dec, !!s?.th);
       if (Number.isInteger(v)) return s?.th ? grp(v, 0, true) : String(v);
       const r = parseFloat(v.toPrecision(12));
-      return String(r).replace('.', ',');
+      return en ? String(r) : String(r).replace('.', ',');
     }
   }
 }
@@ -255,7 +263,7 @@ const num1 = (a: any) => {
 };
 const str1 = (a: any) => {
   const v = isArr(a) ? flat(a.value)[0] : a?.value;
-  return v === null || v === undefined ? '' : typeof v === 'boolean' ? (v ? 'PRAVDA' : 'NEPRAVDA') : typeof v === 'number' ? formatValue(v) : String(v);
+  return v === null || v === undefined ? '' : typeof v === 'boolean' ? formatValue(v) : typeof v === 'number' ? formatValue(v) : String(v);
 };
 const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
 const variance = (a: number[], sample: boolean) => {
@@ -649,7 +657,7 @@ export class Calc {
     } else if (cell?.s?.nf === 'text') v = raw;
     else {
       const p = parseInput(raw);
-      v = p.num !== undefined ? p.num : raw.toUpperCase() === 'PRAVDA' ? true : raw.toUpperCase() === 'NEPRAVDA' ? false : raw;
+      v = p.num !== undefined ? p.num : /^(PRAVDA|TRUE)$/i.test(raw) ? true : /^(NEPRAVDA|FALSE)$/i.test(raw) ? false : raw;
     }
     if (v && typeof v === 'object' && v.error === undefined && 'value' in v) v = v.value;
     this.cache.set(k, v);
@@ -662,30 +670,83 @@ export class Calc {
 }
 
 // ---------- posun odkazov pri kopírovaní a vkladaní riadkov ----------
-const REF_RE = /(\$?)([A-Z]{1,3})(\$?)(\d{1,7})(?![\d(])/g;
+// odkaz s voliteľným názvom hárka (Hárok2!A1, 'Môj hárok'!A1:B5); názov hárka sa nikdy nepovažuje za bunku
+const REF_RE = /(?<![A-Za-z0-9_\u00C0-\u017F.'$!])((?:'(?:[^']|'')+'|[A-Za-z0-9_\u00C0-\u017F.]+)!)?(\$?)([A-Z]{1,3})(\$?)(\d{1,7})(?::(\$?)([A-Z]{1,3})(\$?)(\d{1,7}))?(?![\d(!A-Za-z_\u00C0-\u017F])/g;
+const sheetOf = (pre: string | undefined) => (pre ? pre.slice(0, -1).replace(/^'(.*)'$/, '$1').replace(/''/g, "'") : null);
+
 export function shiftFormula(f: string, dr: number, dc: number) {
   if (!f.startsWith('=')) return f;
+  const one = (ac: string, col: string, ar: string, row: string) => {
+    const c = ac ? colIndex(col) : colIndex(col) + dc;
+    const r = ar ? +row - 1 : +row - 1 + dr;
+    return c < 0 || r < 0 ? null : `${ac}${colName(c)}${ar}${r + 1}`;
+  };
   return '=' + mapOutsideStrings(f.slice(1), (seg) =>
-    seg.replace(REF_RE, (m, ac, col, ar, row, off, str) => {
-      if (isFunctionName(str, off, m)) return m;
-      const c = ac ? colIndex(col) : colIndex(col) + dc;
-      const r = ar ? +row - 1 : +row - 1 + dr;
-      if (c < 0 || r < 0) return '#ODKAZ!';
-      return `${ac}${colName(c)}${ar}${r + 1}`;
+    seg.replace(REF_RE, (m, pre, ac, col, ar, row, ac2, col2, ar2, row2, off, str) => {
+      if (!pre && isFunctionName(str, off, m)) return m;
+      const x = one(ac, col, ar, row);
+      const y = col2 ? one(ac2, col2, ar2, row2) : '';
+      if (x === null || y === null) return '#ODKAZ!';
+      return `${pre ?? ''}${x}${col2 ? ':' + y : ''}`;
     }),
   );
 }
-/** Úprava odkazov po vložení/odstránení riadkov alebo stĺpcov. */
-export function adjustFormula(f: string, axis: 'r' | 'c', at: number, n: number) {
+
+/** Nový rozsah [a, b] po vložení (n > 0, pred index at) alebo odstránení (n < 0, riadky at+n … at-1); null = celý zmazaný. */
+export function shiftSpan(a: number, b: number, at: number, n: number): [number, number] | null {
+  if (n > 0) return [a >= at ? a + n : a, b >= at ? b + n : b];
+  const d1 = at + n, d2 = at - 1;
+  const na = a < d1 ? a : a > d2 ? a + n : d1;
+  const nb = b > d2 ? b + n : b < d1 ? b : d1 - 1;
+  return nb < na ? null : [na, nb];
+}
+export function shiftRng(g: Rng, axis: 'r' | 'c', at: number, n: number): Rng | null {
+  const x = shiftSpan(axis === 'r' ? g.r1 : g.c1, axis === 'r' ? g.r2 : g.c2, at, n);
+  if (!x) return null;
+  return axis === 'r' ? { ...g, r1: x[0], r2: x[1] } : { ...g, c1: x[0], c2: x[1] };
+}
+
+/**
+ * Úprava odkazov po vložení/odstránení riadkov alebo stĺpcov na hárku `target`.
+ * `own` je hárok, na ktorom vzorec leží (odkazy bez názvu hárka smerujú naň).
+ */
+export function adjustFormula(f: string, axis: 'r' | 'c', at: number, n: number, target?: string, own?: string) {
   if (!f.startsWith('=')) return f;
   return '=' + mapOutsideStrings(f.slice(1), (seg) =>
-    seg.replace(REF_RE, (m, ac, col, ar, row, off, str) => {
-      if (isFunctionName(str, off, m)) return m;
-      let c = colIndex(col), r = +row - 1;
-      if (axis === 'r' && r >= at) { r += n; if (n < 0 && r < at) return '#ODKAZ!'; }
-      if (axis === 'c' && c >= at) { c += n; if (n < 0 && c < at) return '#ODKAZ!'; }
-      return `${ac}${colName(c)}${ar}${r + 1}`;
+    seg.replace(REF_RE, (m, pre, ac, col, ar, row, ac2, col2, ar2, row2, off, str) => {
+      if (!pre && isFunctionName(str, off, m)) return m;
+      const sheet = sheetOf(pre) ?? own;
+      if (target !== undefined && sheet !== target) return m;
+      const p1 = axis === 'r' ? +row - 1 : colIndex(col);
+      const p2 = col2 ? (axis === 'r' ? +row2 - 1 : colIndex(col2)) : p1;
+      const x = shiftSpan(p1, p2, at, n);
+      if (!x) return `${pre ?? ''}#ODKAZ!`;
+      const put = (a: string, cc: string, b: string, rr: string, v: number) => (axis === 'r' ? `${a}${cc}${b}${v + 1}` : `${a}${colName(v)}${b}${rr}`);
+      return `${pre ?? ''}${put(ac, col, ar, row, x[0])}${col2 ? ':' + put(ac2, col2, ar2, row2, x[1]) : ''}`;
     }),
+  );
+}
+/** Po vystrihnutí a vložení: odkazy na presunuté bunky (celé vnútri oblasti g na hárku from) ukážu na nové miesto. */
+export function moveRefs(f: string, from: string, g: Rng, dr: number, dc: number, own: string, to: string) {
+  if (!f.startsWith('=')) return f;
+  const q = (name: string) => (/^[A-Za-z_\u00C0-\u017F][A-Za-z0-9_\u00C0-\u017F.]*$/.test(name) && !/^[A-Z]{1,3}\d+$/.test(name) ? name : `'${name.replace(/'/g, "''")}'`);
+  return '=' + mapOutsideStrings(f.slice(1), (seg) =>
+    seg.replace(REF_RE, (m, pre, ac, col, ar, row, ac2, col2, ar2, row2, off, str) => {
+      if (!pre && isFunctionName(str, off, m)) return m;
+      if ((sheetOf(pre) ?? own) !== from) return m;
+      const r1 = +row - 1, c1 = colIndex(col), r2 = col2 ? +row2 - 1 : r1, c2 = col2 ? colIndex(col2) : c1;
+      if (Math.min(r1, r2) < g.r1 || Math.max(r1, r2) > g.r2 || Math.min(c1, c2) < g.c1 || Math.max(c1, c2) > g.c2) return m;
+      const p = to !== own || pre ? q(to) + '!' : '';
+      return `${p}${ac}${colName(c1 + dc)}${ar}${r1 + dr + 1}${col2 ? `:${ac2}${colName(c2 + dc)}${ar2}${r2 + dr + 1}` : ''}`;
+    }),
+  );
+}
+/** Premenovanie hárka vo vzorcoch. */
+export function renameInFormula(f: string, from: string, to: string) {
+  if (!f.startsWith('=')) return f;
+  const q = (name: string) => (/^[A-Za-z_\u00C0-\u017F][A-Za-z0-9_\u00C0-\u017F.]*$/.test(name) && !/^[A-Z]{1,3}\d+$/.test(name) ? name : `'${name.replace(/'/g, "''")}'`);
+  return '=' + mapOutsideStrings(f.slice(1), (seg) =>
+    seg.replace(REF_RE, (m, pre) => (pre && sheetOf(pre) === from ? q(to) + '!' + m.slice(pre.length) : m)),
   );
 }
 function isFunctionName(str: string, off: number, m: string) {

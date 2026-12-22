@@ -5,7 +5,7 @@ import './style.css';
 import { Chart, registerables } from 'chart.js';
 import {
   Calc, Cell, ChartDef, CondFmt, FUNC_CATS, NUMFMTS, Rng, Sheet, Style, Workbook,
-  addr, adjustFormula, colName, formatValue, key, newSheet, norm, parseAddr, parseRange, rngAddr, setFormulaLang, shiftFormula,
+  addr, adjustFormula, moveRefs, rawForEdit, renameInFormula, shiftRng, shiftSpan, colName, formatValue, key, newSheet, norm, parseAddr, parseRange, rngAddr, setFormulaLang, shiftFormula,
 } from './engine';
 import { I } from './icons';
 import { template } from './templates';
@@ -491,14 +491,14 @@ const cedit = $<HTMLTextAreaElement>('#cedit');
 function updateBar() {
   if (editing) return;
   const cell = sh().cells[key(cur.r, cur.c)];
-  fin.value = cell?.v ?? '';
+  fin.value = rawForEdit(cell?.v);
 }
 function startEdit(initial?: string) {
   if (editing) return;
   editing = true;
   document.body.classList.add('editing');
   const cell = sh().cells[key(cur.r, cur.c)];
-  const v = initial ?? cell?.v ?? '';
+  const v = initial ?? rawForEdit(cell?.v);
   fin.value = v;
   cedit.value = v;
   placeEditor();
@@ -784,12 +784,17 @@ function paste(valuesOnly = false) {
       s.cells[k] = n;
     }),
   );
+  const size = { h: clip.cells.length, w: clip.cells[0].length };
   if (clip.cut) {
     const src = wb.sheets[clip.si];
+    // vzorce, ktoré odkazovali na presunuté bunky, ukážu na nové miesto
+    const g = { r1: clip.r, c1: clip.c, r2: clip.r + size.h - 1, c2: clip.c + size.w - 1 };
+    for (const sx of wb.sheets)
+      for (const cell of Object.values(sx.cells)) if (cell.v?.startsWith('=')) cell.v = moveRefs(cell.v, src.name, g, dr, dc, sx.name, s.name);
     clip.cells.forEach((row, i) => row.forEach((_, j) => { const r = clip!.r + i, c = clip!.c + j; if (clip!.si !== wb.active || r < cur.r || r >= cur.r + clip!.cells.length || c < cur.c || c >= cur.c + row.length) delete src.cells[key(r, c)]; }));
     clip = null;
   }
-  sel = { r1: cur.r, c1: cur.c, r2: cur.r + (clip?.cells.length ?? 1) - 1, c2: cur.c + (clip?.cells[0].length ?? 1) - 1 };
+  sel = { r1: cur.r, c1: cur.c, r2: cur.r + size.h - 1, c2: cur.c + size.w - 1 };
   changed();
   render();
   updateBar();
@@ -829,25 +834,65 @@ function fill(dir: 'down' | 'right') {
 }
 function shiftCells(axis: 'r' | 'c', at: number, n: number) {
   snapshot();
-  for (const s of wb.sheets) {
-    const same = s === sh();
-    const out: Record<string, Cell> = {};
-    for (const [k, cell] of Object.entries(s.cells)) {
-      let [r, c] = k.split(',').map(Number);
-      if (same) {
-        if (axis === 'r' && r >= at) { if (n < 0 && r < at - n) continue; r += n; }
-        if (axis === 'c' && c >= at) { if (n < 0 && c < at - n) continue; c += n; }
+  const target = sh();
+  // vloženie: n riadkov pred index at; odstránenie: riadky at+n … at-1 (n < 0)
+  const pos = (i: number) => (i >= at ? i + n : n < 0 && i >= at + n ? null : i);
+  const posR = (r: number) => (axis === 'r' ? pos(r) : r);
+  const posC = (c: number) => (axis === 'c' ? pos(c) : c);
+  // vzorce na všetkých hárkoch, ktoré odkazujú na upravovaný hárok
+  for (const s of wb.sheets)
+    for (const cell of Object.values(s.cells)) if (cell.v?.startsWith('=')) cell.v = adjustFormula(cell.v, axis, at, n, target.name, s.name);
+  const s = target;
+  const out: Record<string, Cell> = {};
+  for (const [k, cell] of Object.entries(s.cells)) {
+    const [r, c] = k.split(',').map(Number);
+    const nr = posR(r), nc = posC(c);
+    if (nr === null || nc === null) continue;
+    out[key(nr, nc)] = cell;
+  }
+  s.cells = out;
+  const remap = (o: Record<number, any> | undefined, on: boolean) => {
+    if (!o || !on) return o;
+    const nd: Record<number, any> = {};
+    for (const [i, v] of Object.entries(o)) { const ni = pos(+i); if (ni !== null) nd[ni] = v; }
+    return nd;
+  };
+  s.rowH = remap(s.rowH, axis === 'r')!;
+  s.colW = remap(s.colW, axis === 'c')!;
+  s.hideR = remap(s.hideR, axis === 'r');
+  s.hideC = remap(s.hideC, axis === 'c');
+  s.hidden = remap(s.hidden, axis === 'r')!;
+  s.merges = s.merges.flatMap((m) => {
+    const g = shiftRng({ r1: m.r, c1: m.c, r2: m.r + m.rs - 1, c2: m.c + m.cs - 1 }, axis, at, n);
+    return g && (g.r2 > g.r1 || g.c2 > g.c1) ? [{ ...m, r: g.r1, c: g.c1, rs: g.r2 - g.r1 + 1, cs: g.c2 - g.c1 + 1 }] : [];
+  });
+  s.cf = s.cf.flatMap((f) => { const g = shiftRng(f.range, axis, at, n); return g ? [{ ...f, range: g }] : []; });
+  s.charts = s.charts.flatMap((ch) => {
+    const g = shiftRng(ch.range, axis, at, n);
+    if (!g) return [];
+    const rr = posR(ch.r), cc = posC(ch.c);
+    return [{ ...ch, range: g, r: rr ?? (axis === 'r' ? Math.max(0, at + n) : ch.r), c: cc ?? (axis === 'c' ? Math.max(0, at + n) : ch.c) }];
+  });
+  const nv: typeof s.valid = {};
+  for (const [k, v] of Object.entries(s.valid)) {
+    const [r, c] = k.split(',').map(Number);
+    const nr = posR(r), nc = posC(c);
+    if (nr !== null && nc !== null) nv[key(nr, nc)] = v;
+  }
+  s.valid = nv;
+  if (s.filter) {
+    const r = posR(s.filter.r);
+    if (r === null) { s.filter = null; s.hidden = {}; }
+    else if (axis === 'r') s.filter = { ...s.filter, r };
+    else {
+      const x = shiftSpan(s.filter.c1, s.filter.c2, at, n);
+      if (!x) { s.filter = null; s.hidden = {}; }
+      else {
+        const crit: Record<number, string[]> = {};
+        for (const [c, v] of Object.entries(s.filter.crit)) { const nc = pos(+c); if (nc !== null) crit[nc] = v; }
+        s.filter = { ...s.filter, c1: x[0], c2: x[1], crit };
       }
-      if (cell.v?.startsWith('=') && same) cell.v = adjustFormula(cell.v, axis, at, n);
-      out[key(r, c)] = cell;
     }
-    s.cells = out;
-    if (!same) continue;
-    const dim = axis === 'r' ? s.rowH : s.colW;
-    const nd: Record<number, number> = {};
-    for (const [i, v] of Object.entries(dim)) { const ii = +i; if (ii >= at) { if (n < 0 && ii < at - n) continue; nd[ii + n] = v; } else nd[ii] = v; }
-    if (axis === 'r') s.rowH = nd; else s.colW = nd;
-    s.merges = s.merges.filter((m) => !(n < 0 && (axis === 'r' ? m.r >= at && m.r < at - n : m.c >= at && m.c < at - n))).map((m) => (axis === 'r' ? (m.r >= at ? { ...m, r: m.r + n } : m) : m.c >= at ? { ...m, c: m.c + n } : m));
   }
   changed();
   render();
@@ -866,7 +911,15 @@ function sortSel(dir: 1 | -1) {
     let c1 = cur.c, c2 = cur.c;
     while (c1 > 0 && s.cells[key(r1, c1 - 1)]?.v) c1--;
     while (s.cells[key(r1, c2 + 1)]?.v) c2++;
-    const hasHdr = typeof calc.value(wb.active, r1, cur.c) === 'string' && typeof calc.value(wb.active, r1 + 1, cur.c) !== 'string';
+    // hlavička: prvý riadok je celý text a pod ním je aspoň v jednom stĺpci číslo, alebo je prvý riadok tučný
+    let allText = true, numBelow = false, bold = false;
+    for (let c = c1; c <= c2; c++) {
+      const v = calc.value(wb.active, r1, c);
+      if (v !== null && v !== '' && typeof v !== 'string') allText = false;
+      if (typeof calc.value(wb.active, r1 + 1, c) === 'number') numBelow = true;
+      if (s.cells[key(r1, c)]?.s?.b) bold = true;
+    }
+    const hasHdr = r2 > r1 && allText && (numBelow || bold);
     g = { r1: r1 + (hasHdr ? 1 : 0), r2, c1, c2 };
   }
   snapshot();
@@ -883,7 +936,12 @@ function sortSel(dir: 1 | -1) {
     if (typeof x === 'number' && typeof y === 'number') return dir * (x - y);
     return dir * String(x).localeCompare(String(y), 'sk');
   });
-  idx.forEach((from, i) => rows[from].forEach((cell, j) => { const k = key(g.r1 + i, g.c1 + j); if (cell) s.cells[k] = cell; else delete s.cells[k]; }));
+  idx.forEach((from, i) => rows[from].forEach((cell, j) => {
+    const k = key(g.r1 + i, g.c1 + j);
+    // vzorec sa presúva s riadkom → relatívne odkazy sa posunú (ako v Exceli)
+    if (cell) s.cells[k] = cell.v?.startsWith('=') && i !== from ? { ...cell, v: shiftFormula(cell.v, i - from, 0) } : cell;
+    else delete s.cells[k];
+  }));
   changed();
   render();
   toast(dir === 1 ? 'Zoradené A → Z' : 'Zoradené Z → A');
@@ -967,11 +1025,21 @@ function sheetMenu(i: number) {
     b.querySelectorAll<HTMLElement>('[data-m]').forEach((x) => (x.onclick = async () => {
       const m = x.dataset.m;
       closeSheet();
-      if (m === 'rename') { const n = await askText('Premenovať hárok', 'Názov hárku', wb.sheets[i].name); if (!n?.trim()) return; snapshot(); wb.sheets[i].name = n.trim().slice(0, 31); changed(); renderSheets(); return render(); }
+      if (m === 'rename') {
+        const n = (await askText('Premenovať hárok', 'Názov hárku', wb.sheets[i].name))?.replace(/[\[\]:*?/\\]/g, '').trim().slice(0, 31);
+        const old = wb.sheets[i].name;
+        if (!n || n === old) return;
+        if (wb.sheets.some((x, j) => j !== i && x.name.toLowerCase() === n.toLowerCase())) return toast('Hárok s týmto názvom už existuje');
+        snapshot();
+        wb.sheets[i].name = n;
+        // odkazy na hárok vo vzorcoch sa premenujú spolu s ním
+        for (const sx of wb.sheets) for (const cell of Object.values(sx.cells)) if (cell.v?.startsWith('=')) cell.v = renameInFormula(cell.v, old, n);
+        changed(); renderSheets(); return render();
+      }
       if (m === 'del' && !(await confirmBox(`Odstrániť hárok „${wb.sheets[i].name}“?`, 'Odstrániť', true))) return;
       snapshot();
       if (m === 'rename') {}
-      else if (m === 'dup') { const c = JSON.parse(JSON.stringify(wb.sheets[i])); c.name += ' (2)'; c.charts.forEach((ch: any) => (ch.id = uid())); wb.sheets.splice(i + 1, 0, c); }
+      else if (m === 'dup') { const c = JSON.parse(JSON.stringify(wb.sheets[i])); let k = 2; while (wb.sheets.some((x) => x.name === `${wb.sheets[i].name} (${k})`)) k++; c.name = `${wb.sheets[i].name} (${k})`; c.charts.forEach((ch: any) => (ch.id = uid())); wb.sheets.splice(i + 1, 0, c); }
       else if (m === 'left' && i > 0) { [wb.sheets[i - 1], wb.sheets[i]] = [wb.sheets[i], wb.sheets[i - 1]]; wb.active = i - 1; }
       else if (m === 'right' && i < wb.sheets.length - 1) { [wb.sheets[i + 1], wb.sheets[i]] = [wb.sheets[i], wb.sheets[i + 1]]; wb.active = i + 1; }
       else if (m === 'del') { wb.sheets.splice(i, 1); wb.active = Math.max(0, i - 1); }
