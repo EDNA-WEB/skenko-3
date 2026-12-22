@@ -1,3 +1,4 @@
+import { cleanWordHtml } from './pasteWord';
 import { setLang, tr } from '../../shared/i18n';
 import { askText } from '../../shared/dialog';
 import './style.css';
@@ -104,6 +105,8 @@ const ImageX = Image.extend({
 
 const editor = new Editor({
   element: document.getElementById('editor')!,
+  // obsah skopírovaný z Wordu: odrážky a číslovanie ako skutočné zoznamy
+  editorProps: { transformPastedHTML: (h: string) => cleanWordHtml(h) },
   extensions: [
     StarterKit.configure({ link: { openOnClick: false, autolink: true } }),
     TextStyleKit,

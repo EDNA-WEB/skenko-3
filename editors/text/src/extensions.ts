@@ -1,3 +1,4 @@
+import { cssLen } from './pasteWord';
 import { Extension, Node, Mark, mergeAttributes } from '@tiptap/core';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
@@ -30,27 +31,27 @@ export const ParaFormat = Extension.create({
           },
           spaceBefore: {
             default: null,
-            parseHTML: (el) => (el.style.marginTop ? parseFloat(el.style.marginTop) : null),
+            parseHTML: (el) => cssLen(el.style.marginTop, 'pt'),
             renderHTML: (a) => (a.spaceBefore != null ? { style: `margin-top:${a.spaceBefore}pt` } : {}),
           },
           spaceAfter: {
             default: null,
-            parseHTML: (el) => (el.style.marginBottom ? parseFloat(el.style.marginBottom) : null),
+            parseHTML: (el) => cssLen(el.style.marginBottom, 'pt'),
             renderHTML: (a) => (a.spaceAfter != null ? { style: `margin-bottom:${a.spaceAfter}pt` } : {}),
           },
           indentLeft: {
             default: 0,
-            parseHTML: (el) => (el.style.marginLeft ? parseFloat(el.style.marginLeft) : 0),
+            parseHTML: (el) => cssLen(el.style.marginLeft, 'cm') ?? 0,
             renderHTML: (a) => (a.indentLeft ? { style: `margin-left:${a.indentLeft}cm` } : {}),
           },
           indentRight: {
             default: 0,
-            parseHTML: (el) => (el.style.marginRight ? parseFloat(el.style.marginRight) : 0),
+            parseHTML: (el) => cssLen(el.style.marginRight, 'cm') ?? 0,
             renderHTML: (a) => (a.indentRight ? { style: `margin-right:${a.indentRight}cm` } : {}),
           },
           firstLine: {
             default: 0,
-            parseHTML: (el) => (el.style.textIndent ? parseFloat(el.style.textIndent) : 0),
+            parseHTML: (el) => cssLen(el.style.textIndent, 'cm') ?? 0,
             renderHTML: (a) =>
               a.firstLine
                 ? { style: `text-indent:${a.firstLine}cm${a.firstLine < 0 ? `;padding-left:${-a.firstLine}cm` : ''}` }

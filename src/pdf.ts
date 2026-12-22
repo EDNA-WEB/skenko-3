@@ -1,7 +1,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { Asset } from 'expo-asset';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { PDFDocument, degrees, PDFFont } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFName, PDFNumber, degrees, PDFFont } from '@cantoo/pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import PdfThumbnail from 'react-native-pdf-thumbnail';
 import { askPassword } from './components/PasswordPrompt';
@@ -190,13 +190,35 @@ export async function deletePages(id: string, idx: number[]) {
   return finish(id, { ...d, edited: true }, size, pages);
 }
 
+/** Zmení poradie strán priamo v dokumente – formuláre, záložky a metadáta zostanú zachované. */
+function reorderInPlace(pdf: PDFDocument, order: number[]) {
+  const pages = pdf.getPages();
+  for (const p of pages)
+    for (const k of ['Resources', 'MediaBox', 'CropBox', 'Rotate']) {
+      const key = PDFName.of(k);
+      if (!p.node.get(key)) {
+        const v = p.node.getInheritableAttribute(key);
+        if (v) p.node.set(key, v);
+      }
+    }
+  const root = pdf.catalog.Pages();
+  const rootRef = pdf.catalog.get(PDFName.of('Pages'))!;
+  root.set(PDFName.of('Kids'), pdf.context.obj(order.map((i) => pages[i].ref)));
+  root.set(PDFName.of('Count'), PDFNumber.of(order.length));
+  for (const i of order) pages[i].node.set(PDFName.of('Parent'), rootRef);
+}
+
 export async function reorderPages(id: string, order: number[]) {
   const d = getDoc(id)!;
   const src = await loadPdf(id);
-  const out = await PDFDocument.create();
-  const copied = await out.copyPages(src, order);
-  copied.forEach((p) => out.addPage(p));
-  out.setTitle(d.name);
+  const isPerm = order.length === src.getPageCount() && new Set(order).size === order.length;
+  let out = src;
+  if (isPerm) reorderInPlace(src, order);
+  else {
+    out = await PDFDocument.create();
+    (await out.copyPages(src, order)).forEach((p) => out.addPage(p));
+    out.setTitle(d.name);
+  }
   const size = await writePdf(id, out);
   return finish(id, { ...d, edited: true }, size, order.map((i) => strip(d.pages[i])));
 }
