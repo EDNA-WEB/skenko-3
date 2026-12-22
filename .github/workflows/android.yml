@@ -47,6 +47,7 @@ jobs:
           if [ -z "$KS_B64" ]; then echo "::warning::Chýba SKENKO_KEYSTORE_B64 – APK bude podpísaná testovacím kľúčom"; exit 0; fi
           echo "$KS_B64" | tr -d ' \r\n' | base64 -d > android/app/release.keystore
           {
+            echo ""
             echo "SKENKO_STORE_FILE=release.keystore"
             echo "SKENKO_STORE_PASSWORD=$KS_PW"
             echo "SKENKO_KEY_ALIAS=skenko"
@@ -57,10 +58,10 @@ jobs:
           p='android/app/build.gradle'; s=open(p).read()
           s=s.replace("signingConfigs {", '''signingConfigs {
                   release {
-                      storeFile file(SKENKO_STORE_FILE)
-                      storePassword SKENKO_STORE_PASSWORD
-                      keyAlias SKENKO_KEY_ALIAS
-                      keyPassword SKENKO_KEY_PASSWORD
+                      storeFile file(project.findProperty('SKENKO_STORE_FILE'))
+                      storePassword project.findProperty('SKENKO_STORE_PASSWORD')
+                      keyAlias project.findProperty('SKENKO_KEY_ALIAS')
+                      keyPassword project.findProperty('SKENKO_KEY_PASSWORD')
                   }''',1)
           i=s.index("buildTypes {"); j=s.index("release {", i)
           k=s.index("signingConfig signingConfigs.debug", j)
