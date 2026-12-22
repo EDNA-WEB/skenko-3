@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
   <application>
-    <!-- modely ML Kit, ktoré Služby Google Play stiahnu pri inštalácii: rozpoznanie textu + čítačka kódov (expo-camera) -->
-    <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="ocr,barcode_ui" tools:replace="android:value" />
+    <!-- modely ML Kit, ktoré Služby Google Play stiahnu pri inštalácii: rozpoznanie textu -->
+    <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="ocr" tools:replace="android:value" />
   </application>
 </manifest>

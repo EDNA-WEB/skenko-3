@@ -94,7 +94,8 @@
         "expo-camera",
         {
           "cameraPermission": "SKENKO používa fotoaparát na skenovanie dokumentov.",
-          "recordAudioAndroid": false
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": false
         }
       ]
     ]
