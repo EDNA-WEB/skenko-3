@@ -20,6 +20,7 @@ export type Route =
   | { name: 'sheetEditor'; id: string; then?: 'pdf' }
   | { name: 'slidesEditor'; id: string }
   | { name: 'noteEditor'; id: string; start?: 'rec' | 'dict' }
+  | { name: 'calEvent'; id?: string; start?: number; allDay?: boolean; voice?: boolean; noteId?: string }
   | { name: 'pdfEditor'; id: string; tool?: string }
   | { name: 'scanner' }
   | { name: 'ocrResult' }

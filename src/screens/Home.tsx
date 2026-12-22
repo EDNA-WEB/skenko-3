@@ -137,10 +137,11 @@ export default function Home() {
               ['slides', 'Prezentácia', () => nav.module('slides')],
               ['pdf', 'PDF', () => nav.module('pdf')],
               ['notes', 'Poznámka', () => newNote()],
+              ['cal', 'Kalendár', () => nav.module('cal')],
             ] as [BrandKey, string, () => void][]
           ).map(([k, l, on]) => (
             <Pressable key={k} onPress={on} style={({ pressed }) => [s.q, pressed && { transform: [{ scale: 0.95 }] }]}>
-              <BrandIcon k={k} size={50} radius={0.32} />
+              <BrandIcon k={k} size={54} radius={0.32} />
               <T style={[s.qT, { color: C.ink2 }]}>{l}</T>
             </Pressable>
           ))}
@@ -275,9 +276,9 @@ const s = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 12 },
   search: { flex: 1, height: 46, borderRadius: 23, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 15 },
   round: { width: 46, height: 46, borderRadius: 23, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  quick: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 12, paddingTop: 22 },
-  q: { alignItems: 'center', gap: 8, width: 64 },
-  qT: { fontFamily: F.sb, fontSize: 11.5 },
+  quick: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 16, paddingHorizontal: 12, paddingTop: 22 },
+  q: { alignItems: 'center', gap: 8, width: '25%' },
+  qT: { fontFamily: F.sb, fontSize: 12 },
   info: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 16, marginTop: 22, padding: 13, borderRadius: 18, borderWidth: 1 },
   infoIc: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   tabs: { flexDirection: 'row', gap: 26, paddingHorizontal: 20, marginTop: 14, borderBottomWidth: 1 },

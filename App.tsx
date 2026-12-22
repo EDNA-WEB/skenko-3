@@ -41,6 +41,9 @@ import Scanner from './src/screens/Scanner';
 import SheetsHome, { importSheet, newSheetFile } from './src/screens/SheetsHome';
 import { installCrashLog, shareCrashReport, takePendingFatal } from './src/crashlog';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
+import CalendarHome, { newEventAt } from './src/screens/CalendarHome';
+import EventEditor from './src/screens/EventEditor';
+import { loadCalendar, onReminderTap } from './src/calendar';
 import NotesHome, { newNote } from './src/screens/NotesHome';
 import NoteEditor from './src/screens/NoteEditor';
 import { flushNotes, loadNotes } from './src/notes';
@@ -118,11 +121,18 @@ function Root() {
   const [showOnb, setShowOnb] = useState(!UI.onboarded);
 
   useEffect(() => {
+    const off = onReminderTap((id) => {
+      nav.module('cal');
+      nav.push({ name: 'calEvent', id });
+    });
+    return off;
+  }, []);
+  useEffect(() => {
     const sub = AppState.addEventListener('change', (st) => st !== 'active' && flushNotes());
     return () => sub.remove();
   }, []);
   useEffect(() => {
-    Promise.all([loadStore(), loadOffice(), loadNotes()]).finally(() => {
+    Promise.all([loadStore(), loadOffice(), loadNotes(), loadCalendar()]).finally(() => {
       setReady(true);
       if (takePendingFatal())
         setTimeout(
@@ -173,6 +183,7 @@ function Root() {
   else if (top.name === 'idPhoto') screen = <IdPhoto />;
   else if (top.name === 'pdfEditor') screen = <PdfEditor key={top.id} id={top.id} tool={top.tool} />;
   else if (top.name === 'sheetEditor') screen = <TextEditor key={top.id} id={top.id} kind="sheets" then={top.then} />;
+  else if (top.name === 'calEvent') screen = <EventEditor key={`${top.id ?? 'new'}${top.start ?? ''}`} id={top.id} start={top.start} allDay={top.allDay} voice={top.voice} noteId={top.noteId} />;
   else if (top.name === 'noteEditor') screen = <NoteEditor key={top.id} id={top.id} start={top.start} />;
   else if (top.name === 'slidesEditor') screen = <TextEditor key={top.id} id={top.id} kind="slides" />;
   else if (navState.tab === 'files') screen = <Files />;
@@ -186,10 +197,11 @@ function Root() {
   else if (mod === 'slides') screen = <SlidesHome />;
   else if (mod === 'pdf') screen = <PdfHome />;
   else if (mod === 'notes') screen = <NotesHome />;
+  else if (mod === 'cal') screen = <CalendarHome />;
   else screen = <Home />;
 
   const showTabs = top.name === 'tabs';
-  const fullBleed = top.name === 'noteEditor' || top.name === 'textEditor' || top.name === 'sheetEditor' || top.name === 'slidesEditor' || top.name === 'pdfEditor' || top.name === 'scanner';
+  const fullBleed = top.name === 'calEvent' || top.name === 'noteEditor' || top.name === 'textEditor' || top.name === 'sheetEditor' || top.name === 'slidesEditor' || top.name === 'pdfEditor' || top.name === 'scanner';
   const topColor = top.name === 'textEditor' ? '#3F7BEE' : top.name === 'sheetEditor' ? '#239A5A' : top.name === 'slidesEditor' ? (presenting ? '#000000' : '#F2862A') : top.name === 'scanner' ? '#101214' : null;
 
   const actions: CreateAction[] = (() => {
@@ -202,13 +214,14 @@ function Root() {
     const xlsx: CreateAction = { key: 'xlsx', m: 'sheets', label: 'Otvoriť tabuľku Excel', sub: '.xlsx alebo .csv z telefónu', icon: createIcons.import(), onPress: () => { nav.module('sheets'); importSheet(); } };
     const slides: CreateAction = { key: 'slides', m: 'slides', label: 'Nová prezentácia', sub: 'snímky, motívy a prezentovanie ako v PowerPointe', icon: createIcons.slides(), onPress: () => { nav.module('slides'); newSlidesFile(); } };
     const pptx: CreateAction = { key: 'pptx', m: 'slides', label: 'Otvoriť PowerPoint', sub: '.pptx z telefónu', icon: createIcons.import(), onPress: () => { nav.module('slides'); importSlides(); } };
+    const ev: CreateAction = { key: 'ev', m: 'cal', label: 'Nová udalosť', sub: 'termín s pripomienkou v kalendári', icon: createIcons.cal(), onPress: () => newEventAt() };
     const note: CreateAction = { key: 'note', m: 'notes', label: 'Nová poznámka', sub: 'text, zoznam úloh, fotky a nahrávky', icon: createIcons.notes(), onPress: () => newNote() };
     if (mod === 'slides') return [slides, pptx, scan];
     if (mod === 'text') return [text, docx, scan];
     if (mod === 'sheets') return [sheet, xlsx, text, scan];
     if (mod === 'scan') return [scan, text];
     if (mod === 'pdf') return [pdf, sign, scan];
-    return [scan, text, sheet, slides, pdf, note, docx, xlsx, pptx];
+    return [scan, text, sheet, slides, pdf, note, ev, docx, xlsx, pptx];
   })();
 
   return (
@@ -220,7 +233,7 @@ function Root() {
           {screen}
         </ErrorBoundary>
       </View>
-      {showTabs && navState.tab === 'home' && mod !== 'notes' && (
+      {showTabs && navState.tab === 'home' && mod !== 'notes' && mod !== 'cal' && (
         <Pressable onPress={() => nav.create(true)} style={({ pressed }) => [st.fab, { bottom: insets.bottom + 100 }, pressed && { transform: [{ scale: 0.94 }] }]}>
           <Plus size={30} color="#111" strokeWidth={2.4} />
         </Pressable>

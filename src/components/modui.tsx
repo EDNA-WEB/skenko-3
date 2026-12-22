@@ -1,7 +1,7 @@
 import { BrandIcon } from '../brand/Logo';
 import React from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
-import { Check, ChevronDown, Home, Search, Settings, ScanText, FileDown, FilePlus2, Table2, ScanLine, Signature, Presentation, NotebookPen } from 'lucide-react-native';
+import { Check, ChevronDown, Home, Search, Settings, ScanText, FileDown, FilePlus2, Table2, ScanLine, Signature, Presentation, NotebookPen, CalendarDays } from 'lucide-react-native';
 import { C, F } from '../theme';
 import { T } from './ui';
 import { MODULES, MODULE_ORDER, ModuleKey } from '../modules';
@@ -109,6 +109,7 @@ export const createIcons = {
   text: (c = C.ink) => <FilePlus2 size={24} color={c} strokeWidth={1.8} />,
   slides: (c = C.ink) => <Presentation size={24} color={c} strokeWidth={1.8} />,
   notes: (c = C.ink) => <NotebookPen size={24} color={c} strokeWidth={1.8} />,
+  cal: (c = C.ink) => <CalendarDays size={24} color={c} strokeWidth={1.8} />,
   sheet: (c = C.ink) => <Table2 size={24} color={c} strokeWidth={1.8} />,
   import: (c = C.ink) => <FileDown size={24} color={c} strokeWidth={1.8} />,
   ocr: (c = C.ink) => <ScanText size={24} color={c} strokeWidth={1.8} />,

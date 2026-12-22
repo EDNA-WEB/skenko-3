@@ -9,6 +9,8 @@ import { T } from '../components/ui';
 import { deleteAll, formatSize, setSettings, useSettings, useStore } from '../store';
 import { deleteAllOffice, useOffice } from '../files';
 import { deleteAllNotes, useNotes } from '../notes';
+import { deleteAllEvents, exactAlarmStatus, getPrefs as calPrefs, requestExactAlarm, setPrefs as setCalPrefs, useCalendar } from '../calendar';
+import { askPhonePermission, clearPhoneCache } from '../phoneCal';
 import { createBackup, pickBackup, restoreBackup, shareBackup } from '../backup';
 import { clearCrashes, getCrashes, logError, shareCrashReport } from '../crashlog';
 
@@ -48,6 +50,11 @@ export default function Settings() {
   const total = docs.reduce((a, d) => a + d.size, 0) + office.reduce((a, f) => a + f.size, 0);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [crashN, setCrashN] = React.useState(getCrashes().length);
+  useCalendar();
+  const [exact, setExact] = React.useState(true);
+  React.useEffect(() => {
+    exactAlarmStatus().then(setExact);
+  }, []);
 
   const doBackup = async () => {
     try {
@@ -132,13 +139,36 @@ export default function Settings() {
         right={<Switch value={s.textLayer} onValueChange={(v) => setSettings({ textLayer: v })} trackColor={{ true: C.y, false: C.line }} thumbColor="#fff" />}
       />
 
+      <T style={st.lab}>SKENKO Calendar</T>
+      <Row
+        t="Udalosti z kalendára v telefóne"
+        s="Zobrazí aj udalosti z Google kalendára a iných kalendárov v telefóne (iba na čítanie)."
+        right={
+          <Switch
+            value={calPrefs().phone}
+            onValueChange={async (v) => {
+              if (v && !(await askPhonePermission())) return Alert.alert(tr('Kalendár'), tr('Povoľ prístup ku kalendáru v nastaveniach telefónu.'));
+              clearPhoneCache();
+              setCalPrefs({ phone: v });
+            }}
+            trackColor={{ true: '#0E9AA7', false: C.line }}
+            thumbColor="#fff"
+          />
+        }
+      />
+      {!exact && (
+        <Pressable onPress={() => requestExactAlarm().then(() => exactAlarmStatus().then(setExact))}>
+          <Row t="Pripomienky presne na minútu" s="Telefón teraz môže pripomienky mierne posúvať. Ťukni a povoľ presný čas." />
+        </Pressable>
+      )}
+
       <T style={st.lab}>Úložisko</T>
       <Row t="Dokumenty v telefóne" s={`${docs.filter((d) => d.kind === 'scan').length} skenov · ${docs.filter((d) => d.kind !== 'scan').length} PDF · ${office.filter((f) => f.kind === 'text').length} dokumentov · ${office.filter((f) => f.kind === 'sheets').length} tabuliek · ${office.filter((f) => f.kind === 'slides').length} prezentácií · ${notes.length} poznámok · ${formatSize(total)}`} />
       <Pressable
         onPress={() =>
-          Alert.alert('Zmazať všetky súbory?', 'Zmažú sa skeny, dokumenty, tabuľky, prezentácie aj poznámky. Táto akcia sa nedá vrátiť.', [
+          Alert.alert('Zmazať všetky súbory?', 'Zmažú sa skeny, dokumenty, tabuľky, prezentácie, poznámky aj udalosti v kalendári. Táto akcia sa nedá vrátiť.', [
             { text: 'Nie' },
-            { text: 'Zmazať všetko', style: 'destructive', onPress: () => { deleteAll(); deleteAllOffice(); deleteAllNotes(); } },
+            { text: 'Zmazať všetko', style: 'destructive', onPress: () => { deleteAll(); deleteAllOffice(); deleteAllNotes(); deleteAllEvents(); } },
           ])
         }
       >

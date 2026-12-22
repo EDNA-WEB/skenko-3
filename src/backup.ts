@@ -6,6 +6,7 @@ import { loadStore, getDocs } from './store';
 import { loadOffice, getOffice } from './files';
 import { flushNotes, getNotes, loadNotes } from './notes';
 import { reloadFav } from './favorites';
+import { loadCalendar } from './calendar';
 
 /*
  Formát súboru:
@@ -14,7 +15,7 @@ import { reloadFav } from './favorites';
    prvá položka je manifest.json
 */
 const MAGIC = 'SKENKOBK1';
-const DIRS = ['skenko', 'skenko-office', 'skenko-notes'];
+const DIRS = ['skenko', 'skenko-office', 'skenko-notes', 'skenko-cal'];
 const FILES = ['skenko-fav.json', 'skenko-test.json', 'skenko-ui.json'];
 const CHUNK = 1 << 20;
 
@@ -207,6 +208,6 @@ export async function restoreBackup(src: File, man: Manifest, onProgress?: Progr
   try {
     tmp.delete();
   } catch {}
-  await Promise.all([loadStore(), loadOffice(), loadNotes()]);
+  await Promise.all([loadStore(), loadOffice(), loadNotes(), loadCalendar()]);
   reloadFav();
 }

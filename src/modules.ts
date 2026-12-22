@@ -1,6 +1,6 @@
-import { FileText, ScanLine, Sheet, FileType2, Presentation, NotebookPen } from 'lucide-react-native';
+import { FileText, ScanLine, Sheet, FileType2, Presentation, NotebookPen, CalendarDays } from 'lucide-react-native';
 
-export type ModuleKey = 'scan' | 'text' | 'sheets' | 'slides' | 'pdf' | 'notes';
+export type ModuleKey = 'scan' | 'text' | 'sheets' | 'slides' | 'pdf' | 'notes' | 'cal';
 
 export const MODULES: Record<
   ModuleKey,
@@ -66,6 +66,16 @@ export const MODULES: Record<
     desc: 'Rýchle poznámky, zoznamy, diktafón a diktovanie',
     Icon: NotebookPen,
   },
+  cal: {
+    key: 'cal',
+    name: 'Calendar',
+    color: '#0E9AA7',
+    soft: '#E2F6F7',
+    fg: '#FFFFFF',
+    dark: '#0A7F8C',
+    desc: 'Kalendár, udalosti, pripomienky, sviatky a meniny',
+    Icon: CalendarDays,
+  },
 };
 
-export const MODULE_ORDER: ModuleKey[] = ['scan', 'text', 'sheets', 'slides', 'pdf', 'notes'];
+export const MODULE_ORDER: ModuleKey[] = ['scan', 'text', 'sheets', 'slides', 'pdf', 'notes', 'cal'];

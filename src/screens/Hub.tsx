@@ -61,6 +61,7 @@ export default function Hub() {
     slides: office.filter((f) => f.kind === 'slides').length,
     pdf: scans.length,
     notes: notes.length,
+    cal: 0,
   };
   const recent: Recent[] = [
     ...scans.map((d) => ({

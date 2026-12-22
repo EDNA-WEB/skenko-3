@@ -9,6 +9,8 @@ import { MODULES, ModuleKey } from '../modules';
 import { docText, formatDate, norm, useStore } from '../store';
 import { useOffice } from '../files';
 import { noteText, noteTitle, useNotes } from '../notes';
+import { fmtTime, getEvents, useCalendar } from '../calendar';
+import { LOCALE } from '../i18n';
 import { nav, officeRoute } from '../nav';
 
 type Item = { key: string; m: ModuleKey; name: string; t: number; text: string; thumb?: string; sub: string; open: () => void; hitPage?: number };
@@ -18,6 +20,7 @@ export default function Files({ search }: { search?: boolean }) {
   const scans = useStore();
   const office = useOffice();
   const notes = useNotes();
+  useCalendar();
   const [q, setQ] = useState('');
   const [f, setF] = useState<ModuleKey | null>(null);
 
@@ -45,6 +48,18 @@ export default function Files({ search }: { search?: boolean }) {
       open: () => {
         nav.module(o.kind);
         nav.push(officeRoute(o.kind, o.id));
+      },
+    })),
+    ...getEvents().map((e) => ({
+      key: 'e' + e.id,
+      m: 'cal' as ModuleKey,
+      name: e.title || 'Udalosť',
+      t: e.updated,
+      text: [e.title, e.place, e.desc].filter(Boolean).join('\n'),
+      sub: `${new Date(e.start).toLocaleDateString(LOCALE)}${e.allDay ? '' : ' ' + fmtTime(e.start)}`,
+      open: () => {
+        nav.module('cal');
+        nav.push({ name: 'calEvent', id: e.id });
       },
     })),
     ...notes.map((n) => ({
@@ -95,7 +110,7 @@ export default function Files({ search }: { search?: boolean }) {
         )}
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ flexDirection: 'row', gap: 8, paddingHorizontal: 20, paddingBottom: 12 }}>
-        {[null, 'scan', 'text', 'sheets', 'slides', 'pdf', 'notes'].map((k) => {
+        {[null, 'scan', 'text', 'sheets', 'slides', 'pdf', 'notes', 'cal'].map((k) => {
           const on = f === k;
           const M = k ? MODULES[k as ModuleKey] : null;
           return (

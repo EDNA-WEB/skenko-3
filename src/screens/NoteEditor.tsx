@@ -24,7 +24,7 @@ type AudioBlock = Extract<Block, { t: 'audio' }>;
 type ImgBlock = Extract<Block, { t: 'img' }>;
 
 // ---------- vlna zvuku ----------
-function Wave({ lv, h, played = 1, color = M.color, rest = '#D9CCFB', marks, dur, onSeek }: { lv: number[]; h: number; played?: number; color?: string; rest?: string; marks?: number[]; dur?: number; onSeek?: (f: number) => void }) {
+export function Wave({ lv, h, played = 1, color = M.color, rest = '#D9CCFB', marks, dur, onSeek }: { lv: number[]; h: number; played?: number; color?: string; rest?: string; marks?: number[]; dur?: number; onSeek?: (f: number) => void }) {
   const [w, setW] = useState(0);
   const n = lv.length || 1;
   const bw = w / n;
@@ -242,7 +242,7 @@ function capitalize(s: string, startOfText: boolean) {
   return s.replace(/(^|[.?!]\s+|\n)(\p{Ll})/gu, (m, p, c, off) => (off === 0 && !startOfText ? m : p + c.toUpperCase()));
 }
 
-function Dictation({ onDone, onCancel, bottom }: { onDone: (t: string) => void; onCancel: () => void; bottom: number }) {
+export function Dictation({ onDone, onCancel, bottom }: { onDone: (t: string) => void; onCancel: () => void; bottom: number }) {
   const [lang, setLang] = useState(lastLang);
   const [committed, setCommitted] = useState('');
   const [partial, setPartial] = useState('');
