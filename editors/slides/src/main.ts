@@ -10,7 +10,7 @@ import { fitTexts, renderSlide, shapePath } from './render';
 import { $, S, canRedo, canUndo, doRedo, doUndo, emit, esc, on, post, resetHistory, selEl, slide, snapshot } from './state';
 import { closeSheet, fontPicker, listSheet, openSheet, pickColor, sizePicker, toast } from './ui';
 import { bindCanvas, cleanHtml, drawSel, enterEdit, execText, exitEdit, layoutStage, renderCanvas, renderThumbs, rerenderEl, select, setPending, stripInline, txNode, updateThumb } from './canvas';
-import { startShow, setExternal, stopShow, next as showNext, prev as showPrev } from './present';
+import { startShow, setExternal, stopShow, gotoStep, setBlack, next as showNext, prev as showPrev } from './present';
 import { buildTemplate } from './templates';
 import { EN_SLIDES } from './en';
 
@@ -1434,6 +1434,17 @@ async function load(m: any) {
     }
     case 'external':
       return setExternal(!!m.on);
+    case 'audience':
+      // druhá obrazovka: len snímky
+      document.body.classList.add('aud');
+      setLang(m.lang, '.sl, #show .stage', EN_SLIDES);
+      S.deck = m.deck;
+      S.loaded = false;
+      return startShow(m.i ?? 0, false, true);
+    case 'goto':
+      return gotoStep(m.i, m.step ?? 0);
+    case 'black':
+      return setBlack(!!m.on);
     case 'hwBack':
       if ($('#show').classList.contains('on')) return stopShow();
       if ($('#sheet').classList.contains('on')) return closeSheet();
@@ -1458,7 +1469,7 @@ void cleanHtml;
 void txNode;
 void confirmBox;
 void tr;
-post({ type: 'ready' });
+if (!(window as any).__AUDIENCE) post({ type: 'ready' });
 
 // samostatné spustenie v prehliadači (vývoj)
-if (!(window as any).ReactNativeWebView) setTimeout(() => !S.loaded && load({ template: 'ponuka', name: 'Ukážka' }), 50);
+if (!(window as any).ReactNativeWebView && !(window as any).__AUDIENCE) setTimeout(() => !S.loaded && load({ template: 'ponuka', name: 'Ukážka' }), 50);

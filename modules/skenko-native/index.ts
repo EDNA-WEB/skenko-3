@@ -31,3 +31,29 @@ export function translateLanguages(): Promise<string[]> {
 export function idPhoto(uri: string, wMm: number, hMm: number, bg: string, headRatio = 0.72): Promise<{ uri: string; width: number; height: number; faces: number; tilt: number }> {
   return Native.idPhoto(uri, wMm, hMm, bg, headRatio);
 }
+
+// ---- prezentácia na druhej obrazovke (televízor, projektor) ----
+export function hasExternalDisplay(): boolean {
+  try {
+    return !!Native?.hasExternalDisplay?.();
+  } catch {
+    return false;
+  }
+}
+export function onExternalDisplay(cb: (on: boolean) => void): { remove: () => void } {
+  try {
+    const sub = Native.addListener('onExternalDisplay', (e: { on: boolean }) => cb(!!e.on));
+    return { remove: () => sub.remove() };
+  } catch {
+    return { remove: () => {} };
+  }
+}
+export function showExternal(html: string, baseUrl: string): Promise<boolean> {
+  return Native?.showExternal ? Native.showExternal(html, baseUrl) : Promise.resolve(false);
+}
+export function externalEval(js: string): Promise<void> {
+  return Native?.externalEval ? Native.externalEval(js) : Promise.resolve();
+}
+export function hideExternal(): Promise<void> {
+  return Native?.hideExternal ? Native.hideExternal() : Promise.resolve();
+}

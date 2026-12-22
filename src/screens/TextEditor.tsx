@@ -20,6 +20,7 @@ import { safeName } from '../pdf';
 import { ActionSheet, SheetItem } from '../components/ui';
 import { C } from '../theme';
 import { setPresenting } from '../presenting';
+import { externalEval, hasExternalDisplay, hideExternal, onExternalDisplay, showExternal } from '../../modules/skenko-native';
 
 export default function TextEditor({ id, kind = 'text', then }: { id: string; kind?: 'text' | 'sheets' | 'slides'; then?: 'pdf' }) {
   const web = useRef<any>(null);
@@ -43,11 +44,16 @@ export default function TextEditor({ id, kind = 'text', then }: { id: string; ki
       send({ type: 'hwBack' });
       return true;
     });
+    // pripojený televízor / projektor ako druhá obrazovka
+    const ext = onExternalDisplay((on) => send({ type: 'external', on }));
     return () => {
       sub.remove();
+      ext.remove();
       setPresenting(false);
+      hideExternal().catch(() => {});
     };
   }, [kind]);
+  const extOn = useRef(false);
 
   const send = (m: any) => web.current?.injectJavaScript(`window.__skenko && window.__skenko(${JSON.stringify(m)}); true;`);
 
@@ -62,6 +68,7 @@ export default function TextEditor({ id, kind = 'text', then }: { id: string; ki
     switch (m.type) {
       case 'ready': {
         const c: any = (await readContent(id)) ?? {};
+        if (kind === 'slides') send({ type: 'external', on: hasExternalDisplay() });
         if (kind === 'slides') send({ type: 'load', lang: LANG, name: f?.name ?? tr('Prezentácia'), deck: c.deck, template: c.template, pptxB64: c.pptxB64, isNew: !!c.isNew });
         else if (kind === 'sheets') send({ type: 'load', lang: LANG, then, name: f?.name ?? tr('Tabuľka'), wb: c.wb, template: c.template, xlsxB64: c.xlsxB64, csv: c.csv });
         else send({ type: 'load', lang: LANG, then, name: f?.name ?? tr('Dokument'), doc: c.doc, html: c.html, docxB64: c.docxB64, page: c.page, isNew: !!c.isNew });
@@ -108,6 +115,22 @@ export default function TextEditor({ id, kind = 'text', then }: { id: string; ki
       case 'present':
         // na výšku zostáva len režim prednášajúceho (pult na telefóne)
         await setPresenting(!!m.on, !m.presenter);
+        if (m.on && m.presenter && hasExternalDisplay() && html) {
+          // druhá obrazovka ukazuje len snímky, telefón je pult prednášajúceho
+          const aud = html.replace('<head>', `<head><script>window.__FONT_BASE=${JSON.stringify(base || './')};window.__AUDIENCE=1;</script>`);
+          extOn.current = await showExternal(aud, base || '').catch(() => false);
+          send({ type: 'external', on: extOn.current });
+          if (extOn.current) externalEval(`window.__skenko && window.__skenko(${JSON.stringify({ type: 'audience', deck: m.deck, i: m.i ?? 0, lang: LANG })}); true;`);
+        } else if (!m.on && extOn.current) {
+          extOn.current = false;
+          hideExternal().catch(() => {});
+        }
+        break;
+      case 'showSlide':
+        if (extOn.current) externalEval(`window.__skenko && window.__skenko(${JSON.stringify({ type: 'goto', i: m.i, step: m.step })}); true;`);
+        break;
+      case 'showBlack':
+        if (extOn.current) externalEval(`window.__skenko && window.__skenko(${JSON.stringify({ type: 'black', on: !!m.on })}); true;`);
         break;
       case 'pick':
         if (m.what === 'image' || m.what === 'camera') await pickImage(m.what === 'camera', m.purpose);

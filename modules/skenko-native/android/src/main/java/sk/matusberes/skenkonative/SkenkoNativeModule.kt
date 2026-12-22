@@ -29,6 +29,7 @@ import java.io.FileOutputStream
 import java.nio.ByteOrder
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import expo.modules.kotlin.functions.Queues
 
 /** Rozpoznanie textu (Google ML Kit cez Služby Google Play) – vlastný modul SKENKO. */
 class SkenkoNativeModule : Module() {
@@ -149,6 +150,21 @@ class SkenkoNativeModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("SkenkoNative")
+
+    // ---- prezentácia na druhej obrazovke ----
+    Events("onExternalDisplay")
+    OnStartObserving("onExternalDisplay") {
+      try {
+        SlideDisplay.listen(ctx()) { on -> sendEvent("onExternalDisplay", mapOf("on" to on)) }
+      } catch (_: Exception) {}
+    }
+    Function("hasExternalDisplay") { try { SlideDisplay.available(ctx()) } catch (_: Exception) { false } }
+    AsyncFunction("showExternal") { html: String, baseUrl: String ->
+      val act = appContext.currentActivity ?: return@AsyncFunction false
+      SlideDisplay.show(act, html, baseUrl)
+    }.runOnQueue(Queues.MAIN)
+    AsyncFunction("externalEval") { js: String -> SlideDisplay.eval(js) }.runOnQueue(Queues.MAIN)
+    AsyncFunction("hideExternal") { SlideDisplay.hide() }.runOnQueue(Queues.MAIN)
 
     AsyncFunction("identifyLanguage") { text: String ->
       try {

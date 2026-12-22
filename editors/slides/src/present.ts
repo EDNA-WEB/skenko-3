@@ -13,6 +13,8 @@ let started = 0;
 let timer: any = 0;
 let idleT: any = 0;
 let busy = false;
+/** divácky režim – druhá obrazovka bez ovládania, riadená z telefónu */
+let audience = false;
 
 const visible = () => S.deck.slides.map((s, i) => (s.hidden ? -1 : i)).filter((i) => i >= 0);
 const anims = (i: number): El[] => S.deck.slides[i].els.filter((e) => e.anim).sort((a, b) => a.anim!.order - b.anim!.order);
@@ -21,7 +23,8 @@ function box() {
   return $('#show');
 }
 
-export function startShow(from = S.cur, asPresenter = false) {
+export function startShow(from = S.cur, asPresenter = false, asAudience = false) {
+  audience = asAudience;
   const vis = visible();
   if (!vis.length) return;
   idx = vis.includes(from) ? from : vis.find((i) => i >= from) ?? vis[0];
@@ -39,8 +42,13 @@ export function startShow(from = S.cur, asPresenter = false) {
     <div class="pv"></div>`;
   b.classList.add('on');
   b.classList.remove('idle');
-  post({ type: 'present', on: true, presenter });
   window.addEventListener('resize', onResize);
+  if (audience) {
+    b.classList.add('idle');
+    setTimeout(() => { onResize(); show(idx, 'none'); }, 60);
+    return;
+  }
+  post({ type: 'present', on: true, presenter, i: idx, deck: presenter ? S.deck : undefined });
   document.addEventListener('keydown', onKey);
   timer = setInterval(tick, 1000);
   setTimeout(() => { onResize(); show(idx, 'none'); }, 60);
@@ -149,7 +157,7 @@ function show(i: number, how: 'next' | 'prev' | 'none' | 'jump', revealAll = fal
   } else old?.remove();
   updateInfo();
   if (presenter) renderPresenter();
-  post({ type: 'showSlide', i: idx, step });
+  if (!audience) post({ type: 'showSlide', i: idx, step });
 }
 
 function reveal(forward: boolean) {
@@ -183,7 +191,7 @@ function reveal(forward: boolean) {
   }
   updateInfo();
   if (presenter) renderPresenter();
-  post({ type: 'showSlide', i: idx, step });
+  if (!audience) post({ type: 'showSlide', i: idx, step });
 }
 
 export function next() {
@@ -257,7 +265,13 @@ function clearPen() {
 }
 function toggleBlack() {
   const b = box().querySelector<HTMLElement>('.blk')!;
-  b.style.display = b.style.display === 'block' ? 'none' : 'block';
+  setBlack(b.style.display !== 'block');
+}
+export function setBlack(on: boolean) {
+  const b = box().querySelector<HTMLElement>('.blk');
+  if (!b) return;
+  b.style.display = on ? 'block' : 'none';
+  if (!audience) post({ type: 'showBlack', on });
 }
 function overview() {
   const o = box().querySelector<HTMLElement>('.ovw')!;
@@ -308,7 +322,7 @@ function wire() {
     if (tool) return;
     if (b.classList.contains('idle') && !t.closest('.stage')) return poke();
     const blk = b.querySelector<HTMLElement>('.blk')!;
-    if (blk.style.display === 'block') return void (blk.style.display = 'none');
+    if (blk.style.display === 'block') return setBlack(false);
     if (e.clientX < window.innerWidth * 0.3) prev();
     else next();
     poke();
@@ -414,3 +428,16 @@ export function setExternal(on: boolean) {
   if (presenter) renderPresenter();
 }
 export const showState = () => ({ i: idx, step });
+
+/** Druhá obrazovka: prejdi na snímku i a odkry `st` animácií (podľa telefónu). */
+export function gotoStep(i: number, st: number) {
+  if (!box().classList.contains('on')) return;
+  if (i !== idx) {
+    busy = false;
+    show(i, i > idx ? 'next' : 'prev', false);
+  }
+  const n = anims(idx).length;
+  const want = Math.max(0, Math.min(n, st));
+  while (step < want) reveal(true);
+  while (step > want) reveal(false);
+}

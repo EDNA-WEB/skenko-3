@@ -114,3 +114,8 @@
 /* animácie prechodov */
 @keyframes sk-fade{from{opacity:0}to{opacity:1}}
 @keyframes sk-zoom{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:none}}
+
+/* druhá obrazovka */
+body.aud #top,body.aud #main,body.aud #ctx,body.aud #ribbon{display:none!important}
+body.aud .pill,body.aud #laser{display:none!important}
+body.aud{background:#000}
