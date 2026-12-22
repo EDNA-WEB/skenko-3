@@ -2,7 +2,7 @@ import { setLang, tr } from '../../shared/i18n';
 import './style.css';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerSrc from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?raw';
-import { BlendMode, LineCapStyle, PDFCheckBox, PDFDocument, PDFDropdown, PDFFont, PDFRadioGroup, PDFHexString, PDFName, PDFTextField, StandardFonts, degrees, rgb } from 'pdf-lib';
+import { BlendMode, LineCapStyle, PDFCheckBox, PDFDocument, PDFDropdown, PDFFont, PDFRadioGroup, PDFHexString, PDFName, PDFTextField, StandardFonts, degrees, rgb } from '@cantoo/pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { I } from './icons';
 
@@ -1298,7 +1298,7 @@ $('wmCol').addEventListener('click', (e) => {
 });
 
 async function buildPdf(): Promise<Uint8Array> {
-  const doc = await PDFDocument.load(bytes!, { ignoreEncryption: true });
+  const doc = await PDFDocument.load(bytes!, { password: '' });
   doc.registerFontkit(fontkit);
   let custom = true;
   const fonts: Record<string, PDFFont> = {};
@@ -1471,8 +1471,12 @@ async function saveThen(then: string) {
       else if (m.tool && TOOLS.some((t) => t.k === m.tool)) setTool(m.tool);
       renderBar();
     } catch (e) {
-      if (!m.b64) post({ type: 'needBytes' });
-      else post({ type: 'error', message: 'PDF sa nepodarilo otvoriť: ' + String((e as any)?.message ?? e) });
+      if ((e as any)?.name === 'PasswordException') post({ type: 'needPassword' });
+      else if (!m.b64) post({ type: 'needBytes' });
+      else {
+        $('loading').style.display = 'none';
+        post({ type: 'error', message: 'PDF sa nepodarilo otvoriť: ' + String((e as any)?.message ?? e) });
+      }
     }
   } else if (m.type === 'image') {
     if (m.stamp) stampify(m.dataUrl).then((r) => placeImage(r.src, true, r.w, r.h)).catch(() => placeImage(m.dataUrl, false, m.w, m.h));

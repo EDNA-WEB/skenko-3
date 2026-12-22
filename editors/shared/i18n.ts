@@ -3,6 +3,8 @@
 // (texty, title, placeholder, hlásenia) a sleduje ho aj pri každej zmene. Obsah dokumentu sa neprekladá.
 
 const EN: Record<string, string> = {
+  'Komentáre k bunkám sa nepodarilo načítať, zvyšok tabuľky je v poriadku.': 'Cell comments could not be loaded – the rest of the spreadsheet is fine.',
+  'Súbor nie je dokument Word (.docx).': 'The file is not a Word document (.docx).',
   'Pečiatka': 'Stamp',
   'Guma': 'Eraser',
   'Mozaika': 'Mosaic',
@@ -27,7 +29,7 @@ const EN: Record<string, string> = {
   'Zarovnanie': 'Alignment', 'Symbol': 'Symbol', 'Nahradiť': 'Replace', 'Nahradiť všetko': 'Replace all', 'Nahradiť za…': 'Replace with…',
   'Nájsť a nahradiť': 'Find and replace', 'Súbor sa nepodarilo otvoriť:': 'Could not open the file:', 'cez tlačiareň v telefóne': "using the phone's printer",
   'Príliš žluťoučký kôň': 'The quick brown fox', 'Upraviť': 'Edit', 'Stredné': 'Medium', 'Malé': 'Small', 'Veľké': 'Large', 'Strany': 'Pages',
-  'Strana': 'Page', 'Zvýrazniť': 'Highlight', 'Rozpoznať text': 'Recognize text', 'Vložiť podpis': 'Insert signature', 'Komentár k bunke': 'Cell comment',
+  'Strana': 'Page', 'z': 'of', 'Zvýrazniť': 'Highlight', 'Rozpoznať text': 'Recognize text', 'Vložiť podpis': 'Insert signature', 'Komentár k bunke': 'Cell comment',
   'otvoríš vo Worde, Google Docs…': 'opens in Word, Google Docs…', 'otvoríš v Exceli, Google Sheets…': 'opens in Excel, Google Sheets…',
   'na tlač a posielanie': 'for printing and sending', 'Nástroje': 'Tools', 'Áno': 'Yes', 'Nie': 'No', 'Použiť': 'Apply', 'Ukážka': 'Preview',
   'Chyba:': 'Error:', 'Nahradené:': 'Replaced:', 'slov': 'words', 'znakov': 'characters', 'odsekov': 'paragraphs', 'strana': 'page', 'strany': 'pages', 'strán': 'pages',
@@ -168,7 +170,7 @@ const PATTERNS: [RegExp, (...m: string[]) => string][] = [
   [/^Skopírované \((\d+) × (\d+)\)$/, (a, b) => `Copied (${a} × ${b})`],
   [/^počet (\d+)$/, (n) => `count ${n}`],
   [/^Odstrániť hárok „(.*)“\?$/, (n) => `Delete sheet “${n}”?`],
-  [/^(\d+)\+ najpoužívanejších, spolu viac ako 300$/, (n) => `${n}+ most used, over 300 in total`],
+  [/^(\d+)\+ najpoužívanejších, spolu viac ako 170$/, (n) => `${n}+ most used, over 170 in total`],
   [/^Filter: (.*)$/, (x) => `Filter: ${x}`],
   [/^Existujúce pravidlá \((\d+)\)$/, (n) => `Existing rules (${n})`],
   [/^Bunky (.*) budú mať zoznam na výber\.$/, (x) => `Cells ${x} will get a dropdown list.`],

@@ -1,6 +1,7 @@
 // Načítanie a uloženie .xlsx (ExcelJS)
 import ExcelJS from 'exceljs';
-import { Calc, Cell, Sheet, Style, Workbook, addr, key, newSheet, parseRange, toEngineFormula } from './engine';
+import JSZip from 'jszip';
+import { Calc, Cell, Sheet, Style, Workbook, addr, key, localFormula, newSheet, parseRange, toEngineFormula } from './engine';
 
 const NF_TO_X: Record<string, (d: number) => string> = {
   number: (d) => `#,##0${d ? '.' + '0'.repeat(d) : ''}`,
@@ -82,12 +83,40 @@ function nfFromX(f?: string): Partial<Style> {
   return {};
 }
 
+/** Upozornenie z posledného načítania .xlsx (alebo prázdny text). */
+export let xlsxWarning = '';
+async function withoutComments(u: Uint8Array): Promise<ArrayBuffer> {
+  const zip = await JSZip.loadAsync(u);
+  for (const name of Object.keys(zip.files)) {
+    if (/^xl\/(comments|threadedComments|persons)/.test(name) || /^xl\/drawings\/vmlDrawing/.test(name)) zip.remove(name);
+    else if (/^xl\/worksheets\/_rels\/.*\.rels$/.test(name)) {
+      const t = await zip.file(name)!.async('string');
+      zip.file(name, t.replace(/<Relationship [^>]*(comments|vmlDrawing|threadedComment)[^>]*\/>/g, ''));
+    } else if (/^xl\/worksheets\/sheet\d+\.xml$/.test(name)) {
+      const t = await zip.file(name)!.async('string');
+      zip.file(name, t.replace(/<legacyDrawing [^>]*\/>/g, ''));
+    } else if (name === '[Content_Types].xml') {
+      const t = await zip.file(name)!.async('string');
+      zip.file(name, t.replace(/<Override [^>]*(comments|threadedComments|persons)[^>]*\/>/g, ''));
+    }
+  }
+  return zip.generateAsync({ type: 'arraybuffer' });
+}
+
 export async function fromXlsx(base64: string): Promise<Workbook> {
+  xlsxWarning = '';
   const bin = atob(base64);
   const u = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-  const x = new ExcelJS.Workbook();
-  await x.xlsx.load(u.buffer);
+  let x = new ExcelJS.Workbook();
+  try {
+    await x.xlsx.load(u.buffer);
+  } catch (e) {
+    // niektoré programy ukladajú komentáre tak, že ich knižnica nevie prečítať – skúsime bez nich
+    x = new ExcelJS.Workbook();
+    await x.xlsx.load(await withoutComments(u));
+    xlsxWarning = 'Komentáre k bunkám sa nepodarilo načítať, zvyšok tabuľky je v poriadku.';
+  }
   const sheets: Sheet[] = [];
   x.eachSheet((ws) => {
     const s = newSheet(ws.name);
@@ -102,8 +131,12 @@ export async function fromXlsx(base64: string): Promise<Workbook> {
       row.eachCell({ includeEmpty: false }, (xc, cn) => {
         const cell: Cell = {};
         const val: any = xc.value;
-        if (val && typeof val === 'object' && 'formula' in val) cell.v = '=' + val.formula;
-        else if (val && typeof val === 'object' && 'sharedFormula' in val) cell.v = val.result != null ? String(val.result) : '';
+        if (val && typeof val === 'object' && 'formula' in val) cell.v = localFormula('=' + val.formula);
+        else if (val && typeof val === 'object' && 'sharedFormula' in val) {
+          // zdieľaný vzorec (Excel pri ťahaní vzorca nadol) – preložený pre túto bunku
+          const f = (xc as any).formula;
+          cell.v = f ? localFormula('=' + f) : val.result != null ? String(val.result) : '';
+        }
         else if (val instanceof Date) {
           cell.v = `${val.getUTCDate()}.${val.getUTCMonth() + 1}.${val.getUTCFullYear()}`;
         } else if (val && typeof val === 'object' && 'richText' in val) cell.v = val.richText.map((t: any) => t.text).join('');

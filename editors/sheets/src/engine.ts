@@ -68,25 +68,47 @@ export const newSheet = (name: string): Sheet => ({ name, cells: {}, colW: {}, r
 // ---------- vstup od používateľa ----------
 /** Prevedie slovenský zápis vzorca (; a desatinná čiarka) na anglický pre engine. */
 export function toEngineFormula(f: string) {
+  // Anglický zápis (appka v angličtine): iba ; → ,
+  const en = englishFormulas;
   let out = '';
   let inStr = false;
+  const semi = f.includes(';');
   for (let i = 0; i < f.length; i++) {
     const ch = f[i];
     if (ch === '"') inStr = !inStr;
     if (!inStr) {
       if (ch === ';') { out += ','; continue; }
-      if (ch === ',' && /\d/.test(f[i - 1] ?? '') && /\d/.test(f[i + 1] ?? '') && f.includes(';')) { out += '.'; continue; }
-      if (ch === ',' && /\d/.test(f[i - 1] ?? '') && /\d/.test(f[i + 1] ?? '') && !/[A-Za-z(]/.test(f.slice(0, i).trim().slice(-1) ?? '') && !f.includes(';') && isDecimalCommaContext(f, i)) { out += '.'; continue; }
+      if (!en && ch === ',' && /\d/.test(f[i - 1] ?? '') && /\d/.test(f[i + 1] ?? '') && (semi || isNumberLiteralBefore(f, i))) { out += '.'; continue; }
     }
     out += ch;
   }
   return out;
 }
-function isDecimalCommaContext(f: string, i: number) {
-  // „=1,5*2“ – čiarka medzi číslicami mimo zátvoriek funkcie berieme ako desatinnú
-  let depth = 0;
-  for (let k = 0; k < i; k++) if (f[k] === '(') depth++; else if (f[k] === ')') depth--;
-  return depth === 0;
+/** Je pred čiarkou samostatné číslo (nie odkaz na bunku ako A5)? Potom je čiarka desatinná. */
+function isNumberLiteralBefore(f: string, i: number) {
+  let k = i - 1;
+  while (k >= 0 && /\d/.test(f[k])) k--;
+  return k < 0 || !/[A-Za-z$_.]/.test(f[k]);
+}
+/** Pri vzorcoch z Excelu (anglický zápis) – prevod na slovenský zápis appky. */
+export function toSlovakFormula(f: string) {
+  if (!f.startsWith('=')) return f;
+  let out = '';
+  let inStr = false;
+  for (let i = 0; i < f.length; i++) {
+    const ch = f[i];
+    if (ch === '"') inStr = !inStr;
+    if (!inStr && ch === ',') { out += ';'; continue; }
+    if (!inStr && ch === '.' && /\d/.test(f[i - 1] ?? '') && /\d/.test(f[i + 1] ?? '') && isNumberLiteralBefore(f, i)) { out += ','; continue; }
+    out += ch;
+  }
+  return out;
+}
+let englishFormulas = false;
+/** Vzorec z Excelu v zápise appky (po slovensky ; a desatinná čiarka). */
+export const localFormula = (f: string) => (englishFormulas ? f : toSlovakFormula(f));
+export function setFormulaLang(l: string | undefined) {
+  englishFormulas = l === 'en';
 }
 
 /** Rozpozná číslo zadané po slovensky („1 250,5“, „25 %“, „12,90 €“, „17.12.2026“). */
@@ -200,6 +222,220 @@ EXTRA.XLOOKUP = (look: any, arr: any, ret: any, nf: any) => {
   return R[i];
 };
 EXTRA.IFERROR = undefined; // vstavaná verzia stačí
+
+// ---------- doplnené funkcie (v knižnici fast-formula-parser chýbajú alebo sú chybné) ----------
+const ERR = (code: string) => Object.assign(new Error(code), { formula: code });
+const isArr = (a: any) => a && (a.isArray || a.isRangeRef || Array.isArray(a.value));
+const vals = (args: any[]) => args.flatMap((a) => (a && !a.omitted ? (isArr(a) ? flat(a.value) : [a.value]) : []));
+/** Čísla z argumentov – v oblastiach sa text a prázdne bunky ignorujú, priamo zadaný text sa skúsi previesť. */
+const nums = (args: any[]) =>
+  args.flatMap((a) => {
+    if (!a || a.omitted) return [];
+    if (isArr(a)) return flat(a.value).filter((v) => typeof v === 'number');
+    if (a.isCellRef) return typeof a.value === 'number' ? [a.value] : [];
+    const v = a.value;
+    if (typeof v === 'number') return [v];
+    if (typeof v === 'boolean') return [v ? 1 : 0];
+    const p = parseInput(String(v ?? ''));
+    if (p.num === undefined) throw ERR('#VALUE!');
+    return [p.num];
+  });
+const numA = (args: any[]) => vals(args).filter((v) => v !== null && v !== '').map((v) => (typeof v === 'number' ? v : typeof v === 'boolean' ? (v ? 1 : 0) : 0));
+const num1 = (a: any) => {
+  const v = isArr(a) ? flat(a.value)[0] : a?.value;
+  if (typeof v === 'number') return v;
+  if (typeof v === 'boolean') return v ? 1 : 0;
+  if (v === null || v === undefined || v === '') return 0;
+  const p = parseInput(String(v));
+  if (p.num === undefined) throw ERR('#VALUE!');
+  return p.num;
+};
+const str1 = (a: any) => {
+  const v = isArr(a) ? flat(a.value)[0] : a?.value;
+  return v === null || v === undefined ? '' : typeof v === 'boolean' ? (v ? 'PRAVDA' : 'NEPRAVDA') : typeof v === 'number' ? formatValue(v) : String(v);
+};
+const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
+const variance = (a: number[], sample: boolean) => {
+  if (a.length < (sample ? 2 : 1)) throw ERR('#DIV/0!');
+  const m = mean(a);
+  return a.reduce((x, y) => x + (y - m) ** 2, 0) / (a.length - (sample ? 1 : 0));
+};
+const percentile = (a: number[], k: number) => {
+  if (!a.length || k < 0 || k > 1) throw ERR('#NUM!');
+  const s = [...a].sort((x, y) => x - y);
+  const pos = (s.length - 1) * k;
+  const lo = Math.floor(pos);
+  return s[lo] + (s[Math.min(lo + 1, s.length - 1)] - s[lo]) * (pos - lo);
+};
+const eqv = (a: any, b: any) => (typeof a === 'string' && typeof b === 'string' ? a.toLowerCase() === b.toLowerCase() : a === b);
+const lt = (a: any, b: any) => (typeof a === 'string' && typeof b === 'string' ? a.toLowerCase() < b.toLowerCase() : a < b);
+function wild(pat: string) {
+  return new RegExp('^' + pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/~\*/g, '\u0001').replace(/~\?/g, '\u0002').replace(/\*/g, '.*').replace(/\?/g, '.').replace(/\u0001/g, '\\*').replace(/\u0002/g, '\\?') + '$', 'i');
+}
+function matchIdx(look: any, list: any[], type: number) {
+  if (type === 0) {
+    const re = typeof look === 'string' && /[*?]/.test(look) ? wild(look) : null;
+    const i = list.findIndex((v) => (re ? re.test(String(v ?? '')) : eqv(v, look)));
+    if (i < 0) throw ERR('#N/A');
+    return i;
+  }
+  let best = -1;
+  for (let i = 0; i < list.length; i++) {
+    const v = list[i];
+    if (v === null || v === '') continue;
+    if (type > 0 ? !lt(look, v) : !lt(v, look)) best = i;
+    else if (type > 0) break;
+  }
+  if (best < 0) throw ERR('#N/A');
+  return best;
+}
+const SUBTOTAL_FN: Record<number, (a: number[], all: any[]) => number> = {
+  1: (a) => mean(a), 2: (a) => a.length, 3: (_a, all) => all.filter((v) => v !== null && v !== '').length, 4: (a) => (a.length ? Math.max(...a) : 0),
+  5: (a) => (a.length ? Math.min(...a) : 0), 6: (a) => a.reduce((x, y) => x * y, 1), 7: (a) => Math.sqrt(variance(a, true)), 8: (a) => Math.sqrt(variance(a, false)),
+  9: (a) => a.reduce((x, y) => x + y, 0), 10: (a) => variance(a, true), 11: (a) => variance(a, false),
+};
+const toSerialDay = (n: number) => serialToDate(Math.floor(n));
+const fromDate = (d: Date) => dateSerial(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+const addMonths = (n: number, m: number, end: boolean) => {
+  const d = toSerialDay(n);
+  const y = d.getUTCFullYear(), mo = d.getUTCMonth() + Math.trunc(m);
+  const last = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate();
+  return fromDate(new Date(Date.UTC(y, mo, end ? last : Math.min(d.getUTCDate(), last))));
+};
+const isWeekend = (n: number) => {
+  const w = toSerialDay(n).getUTCDay();
+  return w === 0 || w === 6;
+};
+
+/** TEXT(hodnota; formát) – formát po slovensky („0,00“, „# ##0“, „d.m.yyyy“) aj po anglicky („0.00“, „#,##0“). */
+export function textFormat(v: number, fmt: string): string {
+  const lit: string[] = [];
+  let f = fmt.replace(/"([^"]*)"/g, (_m, t) => { lit.push(t); return `\u0000${lit.length - 1}\u0000`; });
+  const restore = (x: string) => x.replace(/\u0000(\d+)\u0000/g, (_m, i) => lit[+i]);
+  if (/[dmyhs]/i.test(f.replace(/\u0000\d+\u0000/g, ''))) {
+    const d = serialToDate(v);
+    const hasH = /h/i.test(f);
+    const p2 = (n: number) => String(n).padStart(2, '0');
+    const MONS = ['jan', 'feb', 'mar', 'apr', 'máj', 'jún', 'júl', 'aug', 'sep', 'okt', 'nov', 'dec'];
+    const MONL = ['január', 'február', 'marec', 'apríl', 'máj', 'jún', 'júl', 'august', 'september', 'október', 'november', 'december'];
+    const DAYS = ['nedeľa', 'pondelok', 'utorok', 'streda', 'štvrtok', 'piatok', 'sobota'];
+    const mins = Math.round((v % 1) * 1440);
+    const out = f.replace(/yyyy|yy|mmmm|mmm|mm|m|dddd|ddd|dd|d|hh|h|ss|s/gi, (t) => {
+      const k = t.toLowerCase();
+      switch (k) {
+        case 'yyyy': return String(d.getUTCFullYear());
+        case 'yy': return p2(d.getUTCFullYear() % 100);
+        case 'mmmm': return MONL[d.getUTCMonth()];
+        case 'mmm': return MONS[d.getUTCMonth()];
+        case 'mm': return hasH ? p2(mins % 60) : p2(d.getUTCMonth() + 1);
+        case 'm': return hasH ? String(mins % 60) : String(d.getUTCMonth() + 1);
+        case 'dddd': return DAYS[d.getUTCDay()];
+        case 'ddd': return DAYS[d.getUTCDay()].slice(0, 2);
+        case 'dd': return p2(d.getUTCDate());
+        case 'd': return String(d.getUTCDate());
+        case 'hh': return p2(Math.floor(mins / 60));
+        case 'h': return String(Math.floor(mins / 60));
+        case 'ss': return p2(Math.round((v * 86400) % 60));
+        default: return String(Math.round((v * 86400) % 60));
+      }
+    });
+    return restore(out);
+  }
+  const pct = f.includes('%');
+  if (pct) v *= 100;
+  // desatinný oddeľovač: posledná čiarka/bodka, za ktorou nasledujú už len 0/#
+  const m = f.match(/[.,]([0#]+)[^0#]*$/);
+  const dec = m ? m[1].length : 0;
+  const head = m ? f.slice(0, f.length - m[0].length + 0) : f;
+  const th = /[0#][ ,.\u00a0][0#]{3}/.test(head) || /#[ ,]##/.test(head);
+  const body = grp(Math.abs(v), dec, th);
+  const numRe = /[#0](?:[#0 ,.\u00a0]*[#0])?/;
+  const sign = v < 0 ? '-' : '';
+  return restore(f.replace(numRe, sign + body));
+}
+
+Object.assign(EXTRA, {
+  MAX: (...a: any[]) => { const n = nums(a); return n.length ? Math.max(...n) : 0; },
+  MIN: (...a: any[]) => { const n = nums(a); return n.length ? Math.min(...n) : 0; },
+  MAXA: (...a: any[]) => { const n = numA(a); return n.length ? Math.max(...n) : 0; },
+  MINA: (...a: any[]) => { const n = numA(a); return n.length ? Math.min(...n) : 0; },
+  COUNTA: (...a: any[]) => vals(a).filter((v) => v !== null && v !== undefined && v !== '').length,
+  COUNTBLANK: (...a: any[]) => vals(a).filter((v) => v === null || v === undefined || v === '').length,
+  MATCH: (look: any, arr: any, type: any) => matchIdx(look.value, flat(arr.value), type && !type.omitted ? num1(type) : 1) + 1,
+  LOOKUP: (look: any, arr: any, res: any) => {
+    const L = flat(arr.value);
+    const i = matchIdx(look.value, L, 1);
+    return res && !res.omitted ? flat(res.value)[i] : L[i];
+  },
+  CHOOSE: (...all: any[]) => {
+    // parser niektorým funkciám posiela ako prvý argument svoj kontext
+    const [i, ...opts] = all[0]?.utils ? all.slice(1) : all;
+    const k = Math.trunc(num1(i));
+    if (k < 1 || k > opts.length) throw ERR('#VALUE!');
+    const o = opts[k - 1];
+    return isArr(o) ? flat(o.value)[0] : o.value;
+  },
+  UPPER: (t: any) => str1(t).toUpperCase(),
+  LOWER: (t: any) => str1(t).toLowerCase(),
+  TRIM: (t: any) => str1(t).replace(/ +/g, ' ').trim(),
+  SUBSTITUTE: (t: any, o: any, n: any, which: any) => {
+    const s0 = str1(t), from = str1(o), to = str1(n);
+    if (!from) return s0;
+    if (which && !which.omitted) {
+      const w = Math.trunc(num1(which));
+      let idx = -1;
+      for (let k = 0; k < w; k++) { idx = s0.indexOf(from, idx + 1); if (idx < 0) return s0; }
+      return s0.slice(0, idx) + to + s0.slice(idx + from.length);
+    }
+    return s0.split(from).join(to);
+  },
+  LARGE: (arr: any, k: any) => { const s2 = nums([arr]).sort((x, y) => y - x); const i = Math.trunc(num1(k)); if (i < 1 || i > s2.length) throw ERR('#NUM!'); return s2[i - 1]; },
+  SMALL: (arr: any, k: any) => { const s2 = nums([arr]).sort((x, y) => x - y); const i = Math.trunc(num1(k)); if (i < 1 || i > s2.length) throw ERR('#NUM!'); return s2[i - 1]; },
+  RANK: (n: any, arr: any, ord: any) => {
+    const x = num1(n), list = nums([arr]);
+    if (!list.includes(x)) throw ERR('#N/A');
+    const asc = ord && !ord.omitted && num1(ord) !== 0;
+    return 1 + list.filter((v) => (asc ? v < x : v > x)).length;
+  },
+  STDEV: (...a: any[]) => Math.sqrt(variance(nums(a), true)),
+  STDEVP: (...a: any[]) => Math.sqrt(variance(nums(a), false)),
+  VAR: (...a: any[]) => variance(nums(a), true),
+  VARP: (...a: any[]) => variance(nums(a), false),
+  MODE: (...a: any[]) => {
+    const n = nums(a), c = new Map<number, number>();
+    n.forEach((v) => c.set(v, (c.get(v) ?? 0) + 1));
+    let best: number | null = null, bc = 1;
+    for (const v of n) if ((c.get(v) ?? 0) > bc) { best = v; bc = c.get(v)!; }
+    if (best === null) throw ERR('#N/A');
+    return best;
+  },
+  PERCENTILE: (arr: any, k: any) => percentile(nums([arr]), num1(k)),
+  QUARTILE: (arr: any, q: any) => { const k = Math.trunc(num1(q)); if (k < 0 || k > 4) throw ERR('#NUM!'); return percentile(nums([arr]), k / 4); },
+  VALUE: (t: any) => { const v = t.value; if (typeof v === 'number') return v; const p = parseInput(String(v ?? '')); if (p.num === undefined) throw ERR('#VALUE!'); return p.num; },
+  ISODD: (n: any) => Math.abs(Math.trunc(num1(n))) % 2 === 1,
+  ISEVEN: (n: any) => Math.abs(Math.trunc(num1(n))) % 2 === 0,
+  HYPERLINK: (u: any, name: any) => (name && !name.omitted ? str1(name) : str1(u)),
+  SUBTOTAL: (fn: any, ...a: any[]) => {
+    const k = Math.trunc(num1(fn)) % 100;
+    const f = SUBTOTAL_FN[k];
+    if (!f) throw ERR('#VALUE!');
+    return f(nums(a), vals(a));
+  },
+  TEXT: (v: any, f: any) => {
+    const x = isArr(v) ? flat(v.value)[0] : v.value;
+    if (typeof x !== 'number') { const p = parseInput(String(x ?? '')); if (p.num === undefined) return String(x ?? ''); return textFormat(p.num, str1(f)); }
+    return textFormat(x, str1(f));
+  },
+  EOMONTH: (d: any, m: any) => addMonths(num1(d), num1(m), true),
+  EDATE: (d: any, m: any) => addMonths(num1(d), num1(m), false),
+  WORKDAY: (d: any, n: any, hol: any) => {
+    const H = new Set(hol && !hol.omitted ? flat(hol.value).filter((x: any) => typeof x === 'number').map((x: number) => Math.floor(x)) : []);
+    let cur = Math.floor(num1(d)), left = Math.trunc(num1(n));
+    const step = left < 0 ? -1 : 1;
+    while (left !== 0) { cur += step; if (!isWeekend(cur) && !H.has(cur)) left -= step; }
+    return cur;
+  },
+});
 
 export class Calc {
   cache = new Map<string, any>();

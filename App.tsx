@@ -25,6 +25,7 @@ import OcrResult from './src/screens/OcrResult';
 import TestScan from './src/screens/TestScan';
 import IdPhoto from './src/screens/IdPhoto';
 import Onboarding from './src/screens/Onboarding';
+import PasswordPrompt from './src/components/PasswordPrompt';
 import ScanHome from './src/screens/ScanHome';
 import Docs from './src/screens/Docs';
 import Editor from './src/screens/Editor';
@@ -192,6 +193,7 @@ function Root() {
       <CreateMenu visible={navState.createOpen} actions={actions} />
       <ModuleSwitcher visible={navState.switcherOpen} current={mod} />
       <Busy text={navState.busy} />
+      <PasswordPrompt />
       {showOnb && !splash && (
         <Onboarding
           onDone={() => {

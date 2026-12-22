@@ -1,9 +1,10 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { Asset } from 'expo-asset';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { PDFDocument, degrees, PDFFont } from 'pdf-lib';
+import { PDFDocument, degrees, PDFFont } from '@cantoo/pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import PdfThumbnail from 'react-native-pdf-thumbnail';
+import { askPassword } from './components/PasswordPrompt';
 import { Doc, Page, Word, docDir, getDoc, newId, pdfFile, upsertDoc, nextDocName, patchDoc } from './store';
 
 const A4W = 595.28;
@@ -14,7 +15,32 @@ async function readBytes(uri: string) {
 
 async function loadPdf(id: string) {
   const bytes = await pdfFile(id).bytes();
-  return PDFDocument.load(bytes, { ignoreEncryption: true });
+  return PDFDocument.load(bytes, { password: '' });
+}
+
+const isPwError = (e: any) => /password|encrypt/i.test(String(e?.message ?? e)) || e?.constructor?.name === 'EncryptedPDFError';
+
+/**
+ * Otvorí PDF aj keď je zabezpečené. Súbor iba s obmedzeniami (bez hesla na otvorenie) sa odomkne sám,
+ * pri hesle sa appka opýta. Vráti dokument a odomknuté bajty (null, ak používateľ zrušil).
+ */
+export async function openPdfBytes(bytes: Uint8Array, name: string): Promise<{ pdf: PDFDocument; bytes: Uint8Array } | null> {
+  let pw = '';
+  let wrong = false;
+  for (;;) {
+    try {
+      const pdf = await PDFDocument.load(bytes, { password: pw });
+      // zabezpečené PDF uložíme odomknuté – inak by sa úpravy nedali zapísať
+      const enc = await PDFDocument.load(bytes, { ignoreEncryption: true }).then((d) => d.isEncrypted).catch(() => true);
+      return { pdf, bytes: enc ? await pdf.save() : bytes };
+    } catch (e: any) {
+      if (!isPwError(e)) throw e;
+      const p = await askPassword(name, wrong);
+      if (p === null) return null;
+      pw = p;
+      wrong = true;
+    }
+  }
 }
 
 async function writePdf(id: string, pdf: PDFDocument) {
@@ -109,9 +135,10 @@ export async function createFromScans(images: string[], name = nextDocName(), ki
 
 export async function importPdf(uri: string, fileName: string) {
   const id = newId();
-  const bytes = await readBytes(uri);
-  const pdf = await PDFDocument.load(bytes, { ignoreEncryption: true });
-  if (pdf.isEncrypted) throw new Error('Toto PDF je chránené heslom. SKENKO ho zatiaľ nevie upravovať – odomkni ho a skús znova.');
+  const name0 = fileName.replace(/\.pdf$/i, '');
+  const opened = await openPdfBytes(await readBytes(uri), name0);
+  if (!opened) return null;
+  const { pdf, bytes } = opened;
   const n = pdf.getPageCount();
   const dir = docDir(id);
   dir.create({ intermediates: true });
@@ -196,7 +223,9 @@ export async function mergePdfs(id: string, uris: string[]) {
   const pdf = await loadPdf(id);
   const extra: Omit<Page, 'thumb'>[] = [];
   for (const uri of uris) {
-    const other = await PDFDocument.load(await readBytes(uri), { ignoreEncryption: true });
+    const op = await openPdfBytes(await readBytes(uri), decodeURIComponent(uri.split('/').pop() ?? 'PDF'));
+    if (!op) continue;
+    const other = op.pdf;
     const copied = await pdf.copyPages(other, other.getPageIndices());
     copied.forEach((p) => {
       pdf.addPage(p);
@@ -325,6 +354,7 @@ export async function createBlank(name: string, pages = 1) {
 
 export async function mergeNew(files: { uri: string; name: string }[]) {
   const first = await importPdf(files[0].uri, files[0].name);
+  if (!first) return null;
   if (files.length > 1) await mergePdfs(first.id, files.slice(1).map((f) => f.uri));
   patchDoc(first.id, { name: `Spojené PDF (${files.length})` });
   return getDoc(first.id)!;
@@ -383,4 +413,17 @@ export async function idCardPdf(images: string[], name: string) {
     } catch {}
   }
   return createFromPdfBytes(await pdf.save(), name);
+}
+
+/** Odomkne uložené PDF (staršie dokumenty uložené ešte zamknuté). Vráti false, ak používateľ zrušil. */
+export async function unlockDoc(id: string): Promise<boolean> {
+  const d = getDoc(id);
+  const op = await openPdfBytes(await pdfFile(id).bytes(), d?.name ?? 'PDF');
+  if (!op) return false;
+  const f = pdfFile(id);
+  if (f.exists) f.delete();
+  f.create();
+  f.write(op.bytes);
+  patchDoc(id, { size: op.bytes.length });
+  return true;
 }

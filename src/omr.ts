@@ -1,5 +1,5 @@
 // Sken testov – hárok odpovedí na tlač. Rozloženie musí sedieť s editors/scan/src/vision.ts (OMR).
-import { PDFDocument, rgb } from 'pdf-lib';
+import { PDFDocument, rgb } from '@cantoo/pdf-lib';
 import { File, Paths } from 'expo-file-system';
 import { docFont } from './pdf';
 import { tr } from './i18n';

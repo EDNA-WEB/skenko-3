@@ -118,16 +118,37 @@ function runs(nodes: J[] | undefined, base: any = {}): any[] {
   return out;
 }
 
+/** Rozmery PNG, JPEG alebo GIF z hlavičky súboru. */
+function imageSize(b: Uint8Array): { w: number; h: number } | null {
+  if (b[0] === 0x89 && b[1] === 0x50) return { w: (b[16] << 24) | (b[17] << 16) | (b[18] << 8) | b[19], h: (b[20] << 24) | (b[21] << 16) | (b[22] << 8) | b[23] };
+  if (b[0] === 0x47 && b[1] === 0x49) return { w: b[6] | (b[7] << 8), h: b[8] | (b[9] << 8) };
+  if (b[0] === 0xff && b[1] === 0xd8) {
+    let i = 2;
+    while (i < b.length) {
+      if (b[i] !== 0xff) { i++; continue; }
+      const mk = b[i + 1], len = (b[i + 2] << 8) | b[i + 3];
+      if (mk >= 0xc0 && mk <= 0xcf && mk !== 0xc4 && mk !== 0xc8 && mk !== 0xcc) return { h: (b[i + 5] << 8) | b[i + 6], w: (b[i + 7] << 8) | b[i + 8] };
+      i += 2 + len;
+    }
+  }
+  return null;
+}
+
 function imageRun(n: J) {
   const src: string = n.attrs?.src ?? '';
   const m = src.match(/^data:image\/(png|jpe?g|gif);base64,(.*)$/);
   if (!m) return null;
   const type = m[1] === 'png' ? 'png' : m[1] === 'gif' ? 'gif' : 'jpg';
-  const w = Math.min(600, n.attrs?.width ? parseInt(n.attrs.width) : 400);
-  const h = n.attrs?.height ? parseInt(n.attrs.height) : Math.round(w * 0.66);
   const bin = atob(m[2]);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  // skutočný pomer strán obrázka – inak by sa v .docx zdeformoval
+  const nat = imageSize(bytes);
+  const w0 = n.attrs?.width ? parseInt(n.attrs.width) : Math.min(nat?.w ?? 400, 600);
+  const h0 = n.attrs?.height ? parseInt(n.attrs.height) : nat ? Math.round((w0 * nat.h) / nat.w) : Math.round(w0 * 0.66);
+  const k = w0 > 600 ? 600 / w0 : 1;
+  const w = Math.round(w0 * k),
+    h = Math.round(h0 * k);
   return new ImageRun({ type: type as any, data: bytes, transformation: { width: w, height: h } });
 }
 
@@ -325,11 +346,11 @@ export async function toDocx(doc: J, page: PageSettings, title: string): Promise
     title,
     description: 'Developed by Matúš Bereš',
     styles: {
-      default: { document: { run: { font: page.defaultFont || 'Calibri', size: Math.round((page.defaultSize || 11) * 2) }, paragraph: { spacing: { after: 160, line: 276 } } } },
+      default: { document: { run: { font: page.defaultFont || 'Calibri', size: Math.round((page.defaultSize || 11) * 2) }, paragraph: { spacing: { after: 160, line: 276, lineRule: LineRuleType.AUTO } } } },
       paragraphStyles: [
         { id: 'Title', name: 'Title', basedOn: 'Normal', next: 'Normal', run: { font: 'Cambria', size: 52, color: '1F3864' }, paragraph: { spacing: { after: 120 } } },
         { id: 'Subtitle', name: 'Subtitle', basedOn: 'Normal', next: 'Normal', run: { color: '5B6B85', size: 24 }, paragraph: { spacing: { after: 160 } } },
-        { id: 'NoSpacing', name: 'No Spacing', basedOn: 'Normal', next: 'NoSpacing', paragraph: { spacing: { after: 0, line: 240 } } },
+        { id: 'NoSpacing', name: 'No Spacing', basedOn: 'Normal', next: 'NoSpacing', paragraph: { spacing: { after: 0, line: 240, lineRule: LineRuleType.AUTO } } },
         { id: 'Heading1', name: 'Heading 1', basedOn: 'Normal', next: 'Normal', run: { font: 'Cambria', size: 32, color: '2F5496' }, paragraph: { spacing: { before: 240, after: 80 } } },
         { id: 'Heading2', name: 'Heading 2', basedOn: 'Normal', next: 'Normal', run: { font: 'Cambria', size: 26, color: '2F5496' }, paragraph: { spacing: { before: 200, after: 60 } } },
         { id: 'Heading3', name: 'Heading 3', basedOn: 'Normal', next: 'Normal', run: { font: 'Cambria', size: 24, color: '1F3763' }, paragraph: { spacing: { before: 160, after: 40 } } },

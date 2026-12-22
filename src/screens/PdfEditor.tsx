@@ -9,7 +9,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { editorHtml } from '../editorHtml';
 import { ensureDocFonts } from '../docfonts';
 import { getDoc, patchDoc, pdfFile } from '../store';
-import { replacePdf } from '../pdf';
+import { replacePdf, unlockDoc } from '../pdf';
 import { queueOcr } from '../ocr';
 import { nav, sharePdf, withBusy } from '../nav';
 import { PromptModal } from '../components/ui';
@@ -55,6 +55,15 @@ export default function PdfEditor({ id, tool }: { id: string; tool?: string }) {
         if (!d) return nav.back();
         send({ type: 'load', lang: LANG, name: d.name, url: pdfFile(id).uri, fontBase: base || '', tool: tool === 'form' ? undefined : tool });
         break;
+      case 'needPassword': {
+        const ok = await unlockDoc(id).catch(() => false);
+        if (!ok) {
+          leaving.current = true;
+          return nav.back();
+        }
+        send({ type: 'load', lang: LANG, name: d?.name, b64: await pdfFile(id).base64(), fontBase: base || '', tool: tool === 'form' ? undefined : tool });
+        break;
+      }
       case 'needBytes':
         send({ type: 'load', lang: LANG, name: d?.name, b64: await pdfFile(id).base64(), fontBase: base || '', tool });
         break;

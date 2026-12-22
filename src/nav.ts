@@ -152,7 +152,7 @@ export async function importFlow(): Promise<Doc | undefined> {
   if (!assets.length) return;
   const a = assets[0];
   const d = await withBusy('Otváram PDF…', () => importPdf(a.uri, a.name));
-  return d;
+  return d ?? undefined;
 }
 
 export async function sharePdf(d: Doc) {

@@ -45,6 +45,7 @@ export async function openIncoming(url: string | null | undefined, nameHint?: st
     const base = (name0 || 'Otvorený súbor').replace(/\.(pdf|docx|xlsx|csv)$/i, '');
     if (kind === 'pdf') {
       const d = await importPdf(dst.uri, base);
+      if (!d) return;
       nav.module('pdf');
       nav.push({ name: 'pdfEditor', id: d.id });
     } else if (kind === 'docx') {

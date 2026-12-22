@@ -1,5 +1,6 @@
-import { setLang } from '../../shared/i18n';
+import { setLang, tr } from '../../shared/i18n';
 import './style.css';
+import { docxToHtml } from './docxImport';
 import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { TextStyleKit } from '@tiptap/extension-text-style';
@@ -161,6 +162,11 @@ function applyPage() {
   ftr.textContent = [page.footer, page.pageNumbers ? 'Strana 1' : ''].filter(Boolean).join('   ');
   ftr.style.bottom = `${Math.max(10, page.margins.bottom * cm * 0.4)}px`;
   ftr.style.padding = hdr.style.padding;
+  // mobilné zobrazenie: hlavička a päta v toku textu, aby neprekrývali obsah
+  for (const [el, pad] of [[hdr, '0 0 10px'], [ftr, '16px 0 0']] as [HTMLElement, string][]) {
+    el.style.position = mobileView ? 'static' : '';
+    if (mobileView) el.style.padding = el.textContent ? pad : '0';
+  }
   $('.wm').innerHTML = page.watermark ? `<span>${esc(page.watermark)}</span>` : '';
   docCss.textContent = `.ProseMirror{font-family:"${page.defaultFont}",sans-serif;font-size:${page.defaultSize}pt}`;
   fitZoom();
@@ -1080,14 +1086,28 @@ function printHtml() {
   const m = page.margins;
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
 ${cssText}
-@page{size:${(w / MM).toFixed(1)}mm ${(h / MM).toFixed(1)}mm;margin:${m.top}cm ${m.right}cm ${m.bottom}cm ${m.left}cm}
+@page{size:${(w / MM).toFixed(1)}mm ${(h / MM).toFixed(1)}mm;margin:${m.top}cm ${m.right}cm ${m.bottom}cm ${m.left}cm;${hfCss()}}
 html,body{background:${page.color ?? '#fff'};margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .ProseMirror{white-space:pre-wrap}
 .pagebreak{break-after:page;border:0!important;height:0;margin:0!important}.pagebreak span{display:none}
 .cmt{background:none!important;border:0!important}.hit{background:none!important}
 .hiddenText{display:none}
 ${docCss.textContent}
-</style></head><body class="${page.columns === 2 ? 'cols2' : page.columns === 3 ? 'cols3' : ''}"><div class="ProseMirror">${editor.getHTML()}</div></body></html>`;
+html,body{height:auto!important}.ProseMirror{min-height:0!important;padding-bottom:0!important}.ProseMirror>:last-child{margin-bottom:0!important}.ProseMirror .ProseMirror-trailingBreak{display:none}
+.pwm{position:fixed;left:0;top:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:0}
+.pwm span{transform:rotate(-45deg);font-size:${Math.round(w / Math.max(4, (page.watermark ?? '').length) * 1.1)}px;font-weight:800;color:rgba(160,160,160,.28);white-space:nowrap;font-family:Calibri,Carlito,sans-serif}
+.pbd{position:fixed;left:-${(m.left - 0.6).toFixed(2)}cm;right:-${(m.right - 0.6).toFixed(2)}cm;top:-${(m.top - 0.6).toFixed(2)}cm;bottom:-${(m.bottom - 0.6).toFixed(2)}cm;border:1.2pt solid #7F7F7F;pointer-events:none}
+</style></head><body class="${page.columns === 2 ? 'cols2' : page.columns === 3 ? 'cols3' : ''}">${page.watermark ? `<div class="pwm"><span>${esc(page.watermark)}</span></div>` : ''}${page.border ? '<div class="pbd"></div>' : ''}<div class="ProseMirror" style="position:relative;z-index:1">${editor.getHTML()}</div></body></html>`;
+}
+/** Hlavička, päta a čísla strán pri tlači a v PDF (okraje strany v @page). */
+function hfCss() {
+  const q = (t: string) => '"' + t.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\A ') + '"';
+  const st = 'font-family:Calibri,Carlito,sans-serif;font-size:9pt;color:#6B7079;white-space:pre';
+  let css = '';
+  if (page.header) css += `@top-right{content:${q(page.header)};${st};vertical-align:middle}`;
+  const pn = page.pageNumbers ? ` ${q(page.footer ? '   ' : '')} ${q(tr('Strana'))} " " counter(page) " " ${q(tr('z'))} " " counter(pages)` : '';
+  if (page.footer || page.pageNumbers) css += `@bottom-center{content:${page.footer ? q(page.footer) : '""'}${pn};${st};vertical-align:middle}`;
+  return css;
 }
 async function doExport(kind: string) {
   const name = docName;
@@ -1387,11 +1407,21 @@ function handle(m: any) {
 }
 async function importDocx(b64: string) {
   toast('Otváram Word dokument…');
+  const bin = atob(b64);
+  const buf = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+  let done = false;
   try {
+    // vlastné načítanie so zachovaním formátovania
+    const r = await docxToHtml(buf.buffer);
+    page = { ...page, ...r.page, margins: { ...page.margins, ...(r.page.margins ?? {}) } };
+    editor.commands.setContent(r.html, { emitUpdate: false });
+    done = true;
+  } catch (e) {
+    console.log('docx import fallback', e);
+  }
+  if (!done) try {
     const mammoth: any = await import('mammoth/mammoth.browser.js');
-    const bin = atob(b64);
-    const buf = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
     const r = await mammoth.convertToHtml(
       { arrayBuffer: buf.buffer },
       {

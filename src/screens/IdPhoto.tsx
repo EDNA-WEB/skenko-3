@@ -5,7 +5,7 @@ import * as Sharing from 'expo-sharing';
 import * as Print from 'expo-print';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { File, Paths } from 'expo-file-system';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument } from '@cantoo/pdf-lib';
 import { Camera, Images, Printer, Share2 } from 'lucide-react-native';
 import { C, F } from '../theme';
 import { Header, T } from '../components/ui';

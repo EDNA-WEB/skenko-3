@@ -3,11 +3,11 @@ import './style.css';
 import { Chart, registerables } from 'chart.js';
 import {
   Calc, Cell, ChartDef, CondFmt, FUNC_CATS, NUMFMTS, Rng, Sheet, Style, Workbook,
-  addr, adjustFormula, colName, formatValue, key, newSheet, norm, parseAddr, parseRange, rngAddr, shiftFormula,
+  addr, adjustFormula, colName, formatValue, key, newSheet, norm, parseAddr, parseRange, rngAddr, setFormulaLang, shiftFormula,
 } from './engine';
 import { I } from './icons';
 import { template } from './templates';
-import { fromXlsx, toXlsx } from './xlsx';
+import { fromXlsx, toXlsx, xlsxWarning } from './xlsx';
 import { fontFaceCss } from './fonts';
 
 const fontStyle = document.createElement('style');
@@ -563,7 +563,7 @@ function commit() {
     // automatický formát pri zadaní „25 %“, „12,90 €“, dátumu
     if (!v.startsWith('=') && !cell.s?.nf) {
       const m = v.trim();
-      if (/%$/.test(m) && /\d/.test(m)) cell.s = { ...cell.s, nf: 'percent', dec: 0 };
+      if (/%$/.test(m) && /\d/.test(m)) cell.s = { ...cell.s, nf: 'percent', dec: (m.match(/[.,](\d+)\s*%$/)?.[1].length ?? 0) };
       else if (/€/.test(m) && /\d/.test(m)) cell.s = { ...cell.s, nf: 'currency' };
       else if (/^\d{1,2}\.\s?\d{1,2}\.\s?\d{4}$/.test(m)) cell.s = { ...cell.s, nf: 'date' };
       else if (/^\d{1,2}:\d{2}$/.test(m)) cell.s = { ...cell.s, nf: 'time' };
@@ -1000,7 +1000,7 @@ function insertBody() {
 }
 function formulasBody() {
   return `<div class="search" style="margin-top:12px">${I('find', 18, 2, '#8a8f98')}<input id="fsearch" placeholder="Hľadať funkciu, napr. „zaokrúhliť“…"></div>
-<div class="sec">Knižnica funkcií · ${ALLF.length}+ najpoužívanejších, spolu viac ako 300</div>
+<div class="sec">Knižnica funkcií · ${ALLF.length}+ najpoužívanejších, spolu viac ako 170</div>
 <div class="cats" id="fcats">${Object.entries(FUNC_CATS).map(([cat, fs]) => `<button class="cat" data-cat="${esc(cat)}"><span class="ic">${trUi(cat)[0]}</span><span><b>${cat}</b><small>${fs.slice(0, 3).map((f) => f[0]).join(', ')}…</small></span></button>`).join('')}</div>
 <div class="sec">Nástroje</div><div class="vg">${vi('autosum', 'sigma', 'Automatický súčet', 'y')}${vi('recalc', 'redo', 'Prepočítať')}${vi('showFormulas', 'fx', 'Zobraziť vzorec')}</div>`;
 }
@@ -1607,9 +1607,19 @@ async function handle(m: any) {
   switch (m.type) {
     case 'load': {
       setLang(m.lang, '#cells');
+      setFormulaLang(m.lang);
       name = m.name ?? name;
       if (m.wb) wb = m.wb;
-      else if (m.xlsxB64) { try { wb = await fromXlsx(m.xlsxB64); } catch (e: any) { toast('Súbor sa nepodarilo otvoriť: ' + e.message); wb = { sheets: [newSheet('Hárok1')], active: 0 }; } }
+      else if (m.xlsxB64) {
+        try {
+          wb = await fromXlsx(m.xlsxB64);
+          if (xlsxWarning) setTimeout(() => toast(xlsxWarning), 800);
+        } catch (e: any) {
+          // súbor sa nedá prečítať – žiadna prázdna tabuľka, ktorá by ho mohla prepísať
+          post({ type: 'openFailed', message: 'Súbor sa nepodarilo otvoriť: ' + e.message });
+          return;
+        }
+      }
       else if (m.csv) wb = csvToWb(m.csv);
       else {
         wb = template(m.template ?? 'blank');

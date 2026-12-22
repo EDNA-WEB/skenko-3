@@ -8,12 +8,12 @@ import * as Print from 'expo-print';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { File, Paths } from 'expo-file-system';
-import { PDFDocument, degrees, rgb } from 'pdf-lib';
+import { PDFDocument, degrees, rgb } from '@cantoo/pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { Asset } from 'expo-asset';
 import { editorHtml } from '../editorHtml';
 import { ensureDocFonts, embeddedFontCss } from '../docfonts';
-import { getOfficeFile, readContent, renameOffice, writeContent } from '../files';
+import { deleteOffice, getOfficeFile, readContent, renameOffice, writeContent } from '../files';
 import { getDocs } from '../store';
 import { nav, withBusy } from '../nav';
 import { safeName } from '../pdf';
@@ -59,6 +59,14 @@ export default function TextEditor({ id, kind = 'text', then }: { id: string; ki
       case 'back':
         nav.back();
         break;
+      case 'openFailed': {
+        // nečitateľný súbor – nič neprepisujeme; prázdnu položku po importe odstránime
+        const c: any = await readContent(id).catch(() => null);
+        if (c && (c.xlsxB64 || c.docxB64) && !c.wb && !c.doc) deleteOffice(id);
+        Alert.alert(kind === 'sheets' ? 'Tabuľka' : 'Dokument', `${tr(String(m.message ?? 'Súbor sa nepodarilo otvoriť.'))}`);
+        nav.back();
+        break;
+      }
       case 'rename':
         renameOffice(id, m.name);
         break;

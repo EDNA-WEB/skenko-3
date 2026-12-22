@@ -19,6 +19,12 @@ export const isEN = LANG === 'en';
 export const LOCALE = isEN ? 'en-GB' : 'sk-SK';
 
 const EN: Record<string, string> = {
+  'Súbor sa nepodarilo otvoriť.': 'Could not open the file.',
+  'PDF je chránené heslom': 'This PDF is password protected',
+  'Nesprávne heslo. Skús znova.': 'Wrong password. Try again.',
+  'Zadaj heslo k súboru': 'Enter the password for',
+  'Heslo': 'Password',
+  'SKENKO si uloží odomknutú kópiu, aby si ju mohol upravovať.': 'SKENKO saves an unlocked copy so you can edit it.',
   'sken → PDF': 'scan → PDF',
   'sken → text': 'scan → text',
   '1. Počet otázok': '1. Number of questions',
@@ -526,6 +532,7 @@ const EN: Record<string, string> = {
 
 // texty s premennými (počty, mená, dátumy)
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^Súbor sa nepodarilo otvoriť: ([\s\S]*)$/, (m) => `Could not open the file: ${m[1]}`],
   [/^Hárok (\d+)$/, (m) => `Sheet ${m[1]}`],
   [/^Hárok (\d+): ([\s\S]*)$/, (m) => `Sheet ${m[1]}: ${tr(m[2])}`],
   [/^Doklad (.+)$/, (m) => `ID ${m[1]}`],
