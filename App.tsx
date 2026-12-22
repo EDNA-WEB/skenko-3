@@ -141,6 +141,7 @@ function Root() {
 
   const showTabs = top.name === 'tabs';
   const fullBleed = top.name === 'textEditor' || top.name === 'sheetEditor' || top.name === 'pdfEditor';
+  const topColor = top.name === 'textEditor' ? '#3F7BEE' : top.name === 'sheetEditor' ? '#239A5A' : null;
 
   const actions: CreateAction[] = (() => {
     const scan: CreateAction = { key: 'scan', m: 'scan', label: 'Skenovať dokument', sub: 'kamera nájde okraje papiera sama', icon: createIcons.scan(), onPress: () => { nav.module('scan'); scanNew(); } };
@@ -159,7 +160,8 @@ function Root() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <StatusBar style="dark" />
+      <StatusBar style={topColor ? 'light' : 'dark'} />
+      {topColor && <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: topColor, zIndex: 2 }} />}
       <BlurTargetView ref={blurTarget} style={{ flex: 1, paddingTop: insets.top, paddingBottom: showTabs || fullBleed ? (fullBleed ? insets.bottom : 0) : insets.bottom, backgroundColor: C.bg }}>
         {screen}
       </BlurTargetView>

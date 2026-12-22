@@ -7,6 +7,9 @@ import { C, F } from '../theme';
 import { ActionSheet, Empty, PromptModal, T } from '../components/ui';
 import { ModuleHeader } from '../components/modui';
 import { MODULES } from '../modules';
+import { OfficeHome } from '../components/OfficeHome';
+
+const SH_DESC: Record<string, string> = { rozpocet: 'materiál, práca, DPH', vymer: 'položky, MJ, množstvá', dochadzka: 'hodiny po dňoch', faktura: 'položky a súčet' };
 import { createOffice, deleteOffice, duplicateOffice, nextName, OfficeFile, renameOffice, useOffice } from '../files';
 import { formatDate } from '../store';
 import { nav, withBusy } from '../nav';
@@ -53,66 +56,28 @@ export default function SheetsHome() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 130 }}>
-        <ModuleHeader m="sheets" />
-        <T style={st.lab}>Začni novou</T>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingHorizontal: 20 }}>
-          {TPL.map((t) => (
-            <Pressable key={t.key} style={{ width: 86 }} onPress={() => newSheetFile(t.key)}>
-              <View style={[st.tpl, { backgroundColor: t.tint }, t.key === 'blank' && st.blank]}>
-                {t.key === 'blank' ? (
-                  <Plus size={32} color="#B6BBC4" strokeWidth={1.6} />
-                ) : (
-                  <View style={{ width: '100%', gap: 3 }}>
-                    {[0, 1, 2, 3, 4].map((r) => (
-                      <View key={r} style={{ flexDirection: 'row', gap: 3 }}>
-                        {[0, 1, 2].map((c) => (
-                          <View key={c} style={{ flex: 1, height: 11, borderRadius: 1, backgroundColor: r === 0 ? '#1F6E43' : 'rgba(255,255,255,.9)' }} />
-                        ))}
-                      </View>
-                    ))}
-                  </View>
-                )}
-              </View>
-              <T style={st.tplT} numberOfLines={2}>
-                {t.name}
-              </T>
-            </Pressable>
-          ))}
-        </ScrollView>
-
-        <View style={st.sh}>
-          <T style={{ fontFamily: F.b, fontSize: 16 }}>Moje tabuľky</T>
-          <Pressable onPress={importSheet} style={st.imp} hitSlop={6}>
-            <FileDown size={16} color={M.color} strokeWidth={2} />
-            <T style={{ fontFamily: F.b, fontSize: 13, color: M.color }}>Otvoriť .xlsx / .csv</T>
-          </Pressable>
-        </View>
-
-        {files.length === 0 ? (
-          <Empty icon={<SheetIc size={32} color={M.color} />} title="Zatiaľ žiadne tabuľky" text="Vyber šablónu vyššie alebo otvor súbor Excel (.xlsx) z telefónu." bg={M.soft} />
-        ) : (
-          files.map((f) => (
-            <Pressable key={f.id} onPress={() => nav.push({ name: 'sheetEditor', id: f.id })} style={({ pressed }) => [st.row, pressed && { backgroundColor: C.soft }]}>
-              <View style={st.ic}>
-                <SheetIc size={22} color={M.color} strokeWidth={1.8} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <T style={{ fontFamily: F.b, fontSize: 15 }} numberOfLines={1}>
-                  {f.name}
-                </T>
-                <T style={{ fontSize: 12.5, color: C.mute, marginTop: 2 }}>
-                  {formatDate(f.updated)}
-                  {f.sheets ? ` · ${f.sheets} ${f.sheets === 1 ? 'hárok' : f.sheets < 5 ? 'hárky' : 'hárkov'}` : ''}
-                </T>
-              </View>
-              <Pressable hitSlop={12} onPress={() => setMenu(f)}>
-                <MoreVertical size={20} color={C.mute} strokeWidth={2.4} />
-              </Pressable>
-            </Pressable>
-          ))
-        )}
-      </ScrollView>
+      <OfficeHome
+        m="sheets"
+        title="Nová tabuľka"
+        sub="Vzorce, grafy a formátovanie ako v Exceli – rozpočty, výkazy aj dochádzka."
+        newLabel="Prázdna"
+        importLabel="Otvoriť .xlsx"
+        templates={TPL.filter((t) => t.key !== 'blank').map((t) => ({ key: t.key, name: t.name, desc: SH_DESC[t.key] ?? '' }))}
+        files={
+          files.map((f) => ({
+                id: f.id,
+                name: f.name,
+                meta: `${formatDate(f.updated)}${f.sheets ? ` · ${f.sheets} ${f.sheets === 1 ? 'hárok' : f.sheets < 5 ? 'hárky' : 'hárkov'}` : ''}`,
+                preview: f.preview?.replace(/\s+/g, ' ').slice(0, 90).trim(),
+              }))
+        }
+        listTitle="Moje tabuľky"
+        emptyText="Začni prázdnou tabuľkou, vyber šablónu alebo otvor Excel (.xlsx) z telefónu."
+        onNew={newSheetFile}
+        onImport={importSheet}
+        onOpen={(id) => nav.push({ name: 'sheetEditor', id })}
+        onMenu={(id) => setMenu(files.find((f) => f.id === id) ?? null)}
+      />
 
       <ActionSheet
         visible={!!menu}

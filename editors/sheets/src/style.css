@@ -243,3 +243,12 @@ textarea.inp{min-height:70px;resize:vertical}
 .cat{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 10px;text-align:left;background:#fff}
 .cat b{font-size:13.5px;display:block}.cat small{font-size:11px;color:var(--mute)}
 .cat .ic{width:36px;height:36px;border-radius:10px;background:var(--soft);display:grid;place-items:center;flex:none;font-weight:800;color:var(--acc)}
+/* identita SKENKO – farebná horná lišta */
+:root{--g1:#2AA565;--g2:#106B3A}
+
+#top{background:linear-gradient(135deg,var(--g1),var(--g2))!important;border-bottom:0!important;color:#fff;padding-top:10px!important;padding-bottom:10px!important}
+#top .ib{color:#fff}
+#top .ib:active{background:rgba(255,255,255,.16)}
+#title small{color:rgba(255,255,255,.8)!important}
+#top .share{background:#fff!important;color:var(--acc)!important}
+#title{display:flex!important;flex-direction:column}

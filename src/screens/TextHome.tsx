@@ -7,6 +7,9 @@ import { C, F } from '../theme';
 import { ActionSheet, Empty, PromptModal, T } from '../components/ui';
 import { ModuleHeader } from '../components/modui';
 import { MODULES } from '../modules';
+import { OfficeHome } from '../components/OfficeHome';
+
+const TPL_DESC: Record<string, string> = { ponuka: 'ceny, položky, DPH', faktura: 'dodávateľ, odberateľ', zmluva: 'predmet, cena, termín', protokol: 'odovzdanie diela', list: 'formálny list', cv: 'osobné údaje, prax' };
 import { TEMPLATES } from '../templates';
 import { createOffice, deleteOffice, duplicateOffice, nextName, OfficeFile, renameOffice, useOffice } from '../files';
 import { formatDate } from '../store';
@@ -52,65 +55,28 @@ export default function TextHome() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 130 }}>
-        <ModuleHeader m="text" />
-        <T style={st.lab}>Začni novým</T>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingHorizontal: 20 }}>
-          {TEMPLATES.map((t) => (
-            <Pressable key={t.key} style={{ width: 86 }} onPress={() => newTextDoc(t.key)}>
-              <View style={[st.tpl, t.key === 'blank' && st.blank]}>
-                {t.key === 'blank' ? (
-                  <Plus size={32} color="#B6BBC4" strokeWidth={1.6} />
-                ) : (
-                  <View style={{ width: '100%' }}>
-                    <View style={{ height: 6, width: '35%', backgroundColor: t.accent ?? '#D7DBE1', borderRadius: 2, marginBottom: 8 }} />
-                    <View style={[st.line, { width: '65%', backgroundColor: '#6E737C', height: 5 }]} />
-                    {[1, 0.8, 1, 0.55, 1, 0.8].map((w, i) => (
-                      <View key={i} style={[st.line, { width: `${w * 100}%` }]} />
-                    ))}
-                  </View>
-                )}
-              </View>
-              <T style={st.tplT} numberOfLines={2}>
-                {t.name}
-              </T>
-            </Pressable>
-          ))}
-        </ScrollView>
-
-        <View style={st.sh}>
-          <T style={{ fontFamily: F.b, fontSize: 16 }}>Moje dokumenty</T>
-          <Pressable onPress={importDocx} style={st.imp} hitSlop={6}>
-            <FileDown size={16} color={M.color} strokeWidth={2} />
-            <T style={{ fontFamily: F.b, fontSize: 13, color: M.color }}>Otvoriť .docx</T>
-          </Pressable>
-        </View>
-
-        {files.length === 0 ? (
-          <Empty icon={<FileText size={32} color={M.color} />} title="Zatiaľ žiadne dokumenty" text="Vyber šablónu vyššie alebo otvor Word dokument (.docx) z telefónu." bg={M.soft} />
-        ) : (
-          files.map((f) => (
-            <Pressable key={f.id} onPress={() => nav.push({ name: 'textEditor', id: f.id })} style={({ pressed }) => [st.row, pressed && { backgroundColor: C.soft }]}>
-              <View style={st.ic}>
-                <FileText size={22} color={M.color} strokeWidth={1.8} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <T style={{ fontFamily: F.b, fontSize: 15 }} numberOfLines={1}>
-                  {f.name}
-                </T>
-                <T style={{ fontSize: 12.5, color: C.mute, marginTop: 2 }} numberOfLines={1}>
-                  {formatDate(f.updated)}
-                  {f.pages ? ` · ${f.pages} ${f.pages === 1 ? 'strana' : f.pages < 5 ? 'strany' : 'strán'}` : ''}
-                  {f.words != null ? ` · ${f.words} slov` : ''}
-                </T>
-              </View>
-              <Pressable hitSlop={12} onPress={() => setMenu(f)}>
-                <MoreVertical size={20} color={C.mute} strokeWidth={2.4} />
-              </Pressable>
-            </Pressable>
-          ))
-        )}
-      </ScrollView>
+      <OfficeHome
+        m="text"
+        title="Nový dokument"
+        sub="Píš ponuky, zmluvy aj listy – s písmami, tabuľkami a exportom do Wordu a PDF."
+        newLabel="Prázdny"
+        importLabel="Otvoriť .docx"
+        templates={TEMPLATES.filter((t) => t.key !== 'blank').map((t) => ({ key: t.key, name: t.name, desc: TPL_DESC[t.key] ?? '' }))}
+        files={
+          files.map((f) => ({
+                id: f.id,
+                name: f.name,
+                meta: `${formatDate(f.updated)}${f.pages ? ` · ${f.pages} ${f.pages === 1 ? 'strana' : f.pages < 5 ? 'strany' : 'strán'}` : ''}${f.words != null ? ` · ${f.words} slov` : ''}`,
+                preview: f.preview?.replace(/\s+/g, ' ').slice(0, 90).trim(),
+              }))
+        }
+        listTitle="Moje dokumenty"
+        emptyText="Začni prázdnym dokumentom, vyber šablónu alebo otvor Word (.docx) z telefónu."
+        onNew={newTextDoc}
+        onImport={importDocx}
+        onOpen={(id) => nav.push({ name: 'textEditor', id })}
+        onMenu={(id) => setMenu(files.find((f) => f.id === id) ?? null)}
+      />
 
       <ActionSheet
         visible={!!menu}
