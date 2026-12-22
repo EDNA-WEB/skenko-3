@@ -19,6 +19,7 @@ export const isEN = LANG === 'en';
 export const LOCALE = isEN ? 'en-GB' : 'sk-SK';
 
 const EN: Record<string, string> = {
+  'Odkaz': 'Link', 'Odkaz sa nepodarilo otvoriť.': 'The link could not be opened.',
   'Súbor sa nepodarilo otvoriť.': 'Could not open the file.',
   'PDF je chránené heslom': 'This PDF is password protected',
   'Nesprávne heslo. Skús znova.': 'Wrong password. Try again.',

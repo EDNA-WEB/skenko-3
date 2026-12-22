@@ -88,6 +88,16 @@ export async function docxToHtml(buf: ArrayBuffer): Promise<{ html: string; page
     const lvl = kids(abs, 'w:lvl').find((l) => att(l, 'w:ilvl') === String(ilvl)) ?? kids(abs, 'w:lvl')[0];
     return val(kid(lvl, 'w:numFmt')) ?? 'bullet';
   };
+  /** Odsadenie úrovne zoznamu v cm (podľa definície číslovania). */
+  const lvlLeft = (numId: string, ilvl: number): number => {
+    const num = numbering && [...numbering.getElementsByTagName('w:num')].find((n) => att(n, 'w:numId') === numId);
+    const absId = val(kid(num, 'w:abstractNumId'));
+    const abs = numbering && [...numbering.getElementsByTagName('w:abstractNum')].find((a) => att(a, 'w:abstractNumId') === absId);
+    const lvl = kids(abs, 'w:lvl').find((l) => att(l, 'w:ilvl') === String(ilvl));
+    const ind = kid(kid(lvl, 'w:pPr'), 'w:ind');
+    const l = att(ind, 'w:left') ?? att(ind, 'w:start');
+    return l ? twCm(+l) : 0.63 * (ilvl + 1);
+  };
   const bulletChar = (numId: string, ilvl: number) => {
     const num = numbering && [...numbering.getElementsByTagName('w:num')].find((n) => att(n, 'w:numId') === numId);
     const absId = val(kid(num, 'w:abstractNumId'));
@@ -176,7 +186,7 @@ export async function docxToHtml(buf: ArrayBuffer): Promise<{ html: string; page
   }
 
   // ---------- prevod tela ----------
-  type Block = { kind: 'p'; html: string; list?: { numId: string; ilvl: number } } | { kind: 'raw'; html: string };
+  type Block = { kind: 'p'; html: string; list?: { numId: string; ilvl: number; left?: number } } | { kind: 'raw'; html: string };
 
   async function runsHtml(parent: Element, relMap: typeof rels, pStyleRun: Props): Promise<{ html: string; breaks: number; images: string[] }> {
     let html = '';
@@ -309,7 +319,7 @@ export async function docxToHtml(buf: ArrayBuffer): Promise<{ html: string; page
     const a = `${css.length ? ` style="${css.join(';')}"` : ''}${attrs.length ? ' ' + attrs.join(' ') : ''}`;
     const tag = lvl ? `h${lvl}` : 'p';
     const content = html.replace(/\t/g, '&emsp;&emsp;');
-    if (content || !images.length) out.push({ kind: 'p', html: `<${tag}${a}>${content}</${tag}>`, list: isList ? { numId: numId!, ilvl: pp.ilvl ?? styleNum.ilvl ?? 0 } : undefined });
+    if (content || !images.length) out.push({ kind: 'p', html: `<${tag}${a}>${content}</${tag}>`, list: isList ? { numId: numId!, ilvl: pp.ilvl ?? styleNum.ilvl ?? 0, left: pp.left } : undefined });
     for (const im of images) out.push({ kind: 'raw', html: im.startsWith('<img') ? `<p${pp.align && pp.align !== 'left' ? ` style="text-align:${pp.align}"` : ''}>${im}</p>` : im });
     for (let k = 0; k < breaks; k++) out.push({ kind: 'raw', html: '<div data-page-break="1"></div>' });
     return out;
@@ -378,6 +388,7 @@ export async function docxToHtml(buf: ArrayBuffer): Promise<{ html: string; page
   function listify(items: Block[]): string {
     let html = '';
     const stack: { tag: string; level: number }[] = [];
+    const indents: number[] = [];
     const close = (toLevel: number) => {
       while (stack.length && stack[stack.length - 1].level > toLevel) html += `</li></${stack.pop()!.tag}>`;
     };
@@ -385,13 +396,26 @@ export async function docxToHtml(buf: ArrayBuffer): Promise<{ html: string; page
       const list = b.kind === 'p' ? b.list : undefined;
       if (!list) {
         close(-1);
+        indents.length = 0;
         html += b.html;
         continue;
       }
       const fmt = numFmt(list.numId, list.ilvl);
       const ordered = fmt !== 'bullet' && fmt !== 'none';
       const tag = ordered ? 'ol' : 'ul';
-      const lvl = list.ilvl;
+      // úroveň vnorenia podľa skutočného odsadenia (rôzne štýly „Odrážka“, „Odrážka 2“ majú vlastné číslovanie)
+      const left = list.left ?? lvlLeft(list.numId, list.ilvl);
+      let lvl = 0;
+      if (indents.length) {
+        if (left > indents[indents.length - 1] + 0.1) lvl = indents.length;
+        else {
+          lvl = 0;
+          for (let i = indents.length - 1; i >= 0; i--) if (indents[i] <= left + 0.1) { lvl = i; break; }
+        }
+      }
+      lvl = Math.min(8, lvl);
+      indents.length = lvl;
+      indents[lvl] = left;
       const top = stack[stack.length - 1];
       if (top && top.level > lvl) close(lvl);
       const cur = stack[stack.length - 1];

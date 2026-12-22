@@ -10,7 +10,7 @@ export type Style = {
   nf?: string; dec?: number; th?: boolean;
   bd?: { t?: boolean; r?: boolean; b?: boolean; l?: boolean; thick?: boolean };
 };
-export type Cell = { v?: string; s?: Style; note?: string };
+export type Cell = { v?: string; s?: Style; note?: string; link?: string };
 export type Merge = { r: number; c: number; rs: number; cs: number };
 export type CondFmt = { id: string; range: Rng; kind: 'bars' | 'scale' | 'gt' | 'lt' | 'between' | 'eq' | 'text' | 'dup' | 'top'; a?: string; b?: string; color: string };
 export type ChartDef = { id: string; type: 'bar' | 'line' | 'pie' | 'area' | 'scatter' | 'combo' | 'doughnut'; range: Rng; r: number; c: number; w: number; h: number; title: string };
@@ -27,6 +27,9 @@ export type Sheet = {
   valid: Record<string, string[]>;
   charts: ChartDef[];
   grid: boolean;
+  /** ručne skryté riadky a stĺpce */
+  hideR?: Record<number, boolean>;
+  hideC?: Record<number, boolean>;
 };
 export type Workbook = { sheets: Sheet[]; active: number };
 export type Rng = { r1: number; c1: number; r2: number; c2: number };
@@ -426,6 +429,39 @@ Object.assign(EXTRA, {
     if (typeof x !== 'number') { const p = parseInput(String(x ?? '')); if (p.num === undefined) return String(x ?? ''); return textFormat(p.num, str1(f)); }
     return textFormat(x, str1(f));
   },
+  FILTER: (arr: any, inc: any, empty: any) => {
+    const rows: any[][] = Array.isArray(arr.value) ? arr.value.map((x: any) => (Array.isArray(x) ? x : [x])) : [[arr.value]];
+    const keep = flat(inc.value);
+    const out = rows.filter((_r, i) => !!keep[i] && keep[i] !== 0);
+    if (!out.length) {
+      if (empty && !empty.omitted) return empty.value;
+      throw ERR('#CALC!');
+    }
+    return out;
+  },
+  SORT: (arr: any, idx: any, ord: any) => {
+    const rows: any[][] = Array.isArray(arr.value) ? arr.value.map((x: any) => (Array.isArray(x) ? [...x] : [x])) : [[arr.value]];
+    const k = idx && !idx.omitted ? Math.trunc(num1(idx)) - 1 : 0;
+    const dir = ord && !ord.omitted && num1(ord) < 0 ? -1 : 1;
+    const cmp = (a: any, b: any) => (a === b ? 0 : a === null ? 1 : b === null ? -1 : typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b), 'sk'));
+    return rows.sort((a, b) => dir * cmp(a[k], b[k]));
+  },
+  UNIQUE: (arr: any) => {
+    const rows: any[][] = Array.isArray(arr.value) ? arr.value.map((x: any) => (Array.isArray(x) ? x : [x])) : [[arr.value]];
+    const seen = new Set<string>();
+    return rows.filter((r0) => {
+      const k = JSON.stringify(r0.map((x) => (typeof x === 'string' ? x.toLowerCase() : x)));
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  },
+  SEQUENCE: (rows: any, cols: any, start: any, step: any) => {
+    const R = Math.trunc(num1(rows)), C = cols && !cols.omitted ? Math.trunc(num1(cols)) : 1;
+    const a = start && !start.omitted ? num1(start) : 1, d = step && !step.omitted ? num1(step) : 1;
+    if (R < 1 || C < 1 || R * C > 100000) throw ERR('#VALUE!');
+    return Array.from({ length: R }, (_, i) => Array.from({ length: C }, (_x, j) => a + (i * C + j) * d));
+  },
   EOMONTH: (d: any, m: any) => addMonths(num1(d), num1(m), true),
   EDATE: (d: any, m: any) => addMonths(num1(d), num1(m), false),
   WORKDAY: (d: any, n: any, hol: any) => {
@@ -437,13 +473,62 @@ Object.assign(EXTRA, {
   },
 });
 
+/** Podmienky vo FILTER (napr. B1:B9>15, (A1:A9="x")*(B1:B9>2)) prevedie na porovnanie po bunkách. */
+function filterConds(f: string) {
+  if (!/FILTER\s*\(/i.test(f)) return f;
+  const RNG = String.raw`((?:'[^']+'|[A-Za-z0-9_\u00C0-\u017F]+!)?\$?[A-Z]{1,3}\$?\d+:\$?[A-Z]{1,3}\$?\d+)`;
+  const VAL = String.raw`("[^"]*"|-?\d+(?:\.\d+)?|\$?[A-Z]{1,3}\$?\d+)`;
+  let out = f.replace(new RegExp(RNG + String.raw`\s*(>=|<=|<>|>|<|=)\s*` + VAL, 'g'), (_m, r, op, v) => `__CMP(${r},"${op}",${v})`);
+  // (podmienka)*(podmienka) → obe musia platiť
+  out = out.replace(/\((__CMP\([^()]*\))\)\s*\*\s*\((__CMP\([^()]*\))\)/g, '__AND($1,$2)');
+  return out;
+}
+
 export class Calc {
   cache = new Map<string, any>();
   private stack = new Set<string>();
   private parser: any;
+  /** rozliate hodnoty dynamických polí (FILTER, SORT, UNIQUE…) */
+  private spill = new Map<string, any>();
+  private spillMax = new Map<number, { r: number; c: number }>();
+  private spillReady = false;
+  private spillSize = new Map<string, { rows: number; cols: number }>();
+  /** Veľkosť rozliatia vzorca v bunke (pre export do Excelu), alebo null. */
+  spillRange(si: number, r: number, c: number) {
+    this.value(si, r, c);
+    return this.spillSize.get(`${si}!${r},${c}`) ?? null;
+  }
   constructor(public wb: Workbook) {
+    // niektoré funkcie dostávajú od parsera ako prvý argument jeho kontext
+    const noCtx = (fn: (...a: any[]) => any) => (...a: any[]) => fn(...(a[0]?.utils ? a.slice(1) : a));
+    const own = {
+      __CMP: (arr: any, op: any, x: any) => {
+        const o = str1(op), y = isArr(x) ? flat(x.value)[0] : x.value;
+        const test = (v: any) => {
+          const a = typeof v === 'string' && typeof y === 'string' ? v.toLowerCase() : v, b = typeof v === 'string' && typeof y === 'string' ? y.toLowerCase() : y;
+          return o === '>' ? a > b : o === '<' ? a < b : o === '>=' ? a >= b : o === '<=' ? a <= b : o === '<>' ? a !== b : a === b;
+        };
+        const rows: any[][] = Array.isArray(arr.value) ? arr.value.map((q: any) => (Array.isArray(q) ? q : [q])) : [[arr.value]];
+        return rows.map((q) => q.map(test));
+      },
+      __AND: (...a: any[]) => {
+        const lists = a.map((x) => flat(x.value));
+        return lists[0].map((_v, i) => [lists.every((l) => !!l[i])]);
+      },
+      INDIRECT: noCtx((t: any) => this.refValue(str1(t))),
+      OFFSET: noCtx((ref: any, rows: any, cols: any, h: any, w: any) => {
+        const g0 = this.parseRef(str1(ref));
+        if (!g0) throw ERR('#REF!');
+        const dr = Math.trunc(num1(rows)), dc = Math.trunc(num1(cols));
+        const hh = h && !h.omitted ? Math.trunc(num1(h)) : g0.r2 - g0.r1 + 1;
+        const ww = w && !w.omitted ? Math.trunc(num1(w)) : g0.c2 - g0.c1 + 1;
+        const r1 = g0.r1 + dr, c1 = g0.c1 + dc;
+        if (r1 < 0 || c1 < 0 || hh < 1 || ww < 1) throw ERR('#REF!');
+        return this.rangeValues(g0.si, r1, c1, r1 + hh - 1, c1 + ww - 1);
+      }),
+    };
     this.parser = new FormulaParser({
-      functions: Object.fromEntries(Object.entries(EXTRA).filter(([, v]) => v)),
+      functions: { ...Object.fromEntries(Object.entries(EXTRA).filter(([, v]) => v)), ...own },
       onCell: ({ sheet, row, col }: any) => this.value(this.sheetIndex(sheet), row - 1, col - 1),
       onRange: (ref: any) => {
         const si = this.sheetIndex(ref.sheet);
@@ -464,9 +549,54 @@ export class Calc {
     const i = this.wb.sheets.findIndex((s) => s.name.toLowerCase() === String(name).toLowerCase());
     return i < 0 ? this.wb.active : i;
   }
-  maxRow(s: Sheet) { let m = 0; for (const k in s.cells) m = Math.max(m, +k.split(',')[0]); return m; }
-  maxCol(s: Sheet) { let m = 0; for (const k in s.cells) m = Math.max(m, +k.split(',')[1]); return m; }
-  invalidate() { this.cache.clear(); }
+  maxRow(s: Sheet) { let m = this.spillMax.get(this.wb.sheets.indexOf(s))?.r ?? 0; for (const k in s.cells) m = Math.max(m, +k.split(',')[0]); return m; }
+  maxCol(s: Sheet) { let m = this.spillMax.get(this.wb.sheets.indexOf(s))?.c ?? 0; for (const k in s.cells) m = Math.max(m, +k.split(',')[1]); return m; }
+  invalidate() { this.cache.clear(); this.spill.clear(); this.spillSize.clear(); this.spillMax.clear(); this.spillReady = false; }
+  private parseRef(t: string): { si: number; r1: number; c1: number; r2: number; c2: number } | null {
+    const m = t.trim().match(/^(?:'?([^'!]+)'?!)?(\$?[A-Za-z]{1,3}\$?\d+)(?::(\$?[A-Za-z]{1,3}\$?\d+))?$/);
+    if (!m) return null;
+    const a = parseAddr(m[2].replace(/\$/g, '').toUpperCase());
+    const b = m[3] ? parseAddr(m[3].replace(/\$/g, '').toUpperCase()) : a;
+    if (!a || !b) return null;
+    const si = m[1] ? this.wb.sheets.findIndex((x) => x.name.toLowerCase() === m[1].toLowerCase()) : -1;
+    return { si: si < 0 ? this.curSheet : si, r1: Math.min(a.r, b.r), c1: Math.min(a.c, b.c), r2: Math.max(a.r, b.r), c2: Math.max(a.c, b.c) };
+  }
+  private curSheet = 0;
+  private rangeValues(si: number, r1: number, c1: number, r2: number, c2: number) {
+    if (r1 === r2 && c1 === c2) return this.value(si, r1, c1);
+    const out: any[][] = [];
+    for (let r = r1; r <= r2; r++) {
+      const row: any[] = [];
+      for (let c = c1; c <= c2; c++) row.push(this.value(si, r, c));
+      out.push(row);
+    }
+    return out;
+  }
+  private refValue(t: string) {
+    const g = this.parseRef(t);
+    if (!g) throw ERR('#REF!');
+    return this.rangeValues(g.si, g.r1, g.c1, g.r2, g.c2);
+  }
+  /** Vypočíta vzorce s dynamickými poliami, aby boli známe rozliate bunky. */
+  private computeSpills() {
+    if (this.spillReady) return;
+    this.spillReady = true;
+    this.wb.sheets.forEach((s, si) => {
+      for (const k in s.cells) {
+        const v = s.cells[k].v;
+        if (v && v.startsWith('=') && /\b(FILTER|SORT|UNIQUE|SEQUENCE|TRANSPOSE|INDIRECT|OFFSET)\s*\(/i.test(v)) {
+          const [r, c] = k.split(',').map(Number);
+          this.value(si, r, c);
+        }
+      }
+    });
+  }
+  /** Hodnota prázdnej bunky, do ktorej sa rozlial výsledok iného vzorca (alebo null). */
+  spillAt(si: number, r: number, c: number) {
+    this.computeSpills();
+    const v = this.spill.get(`${si}!${r},${c}`);
+    return v === undefined ? null : v;
+  }
   /** Hodnota bunky (číslo, text, boolean alebo {error}). */
   value(si: number, r: number, c: number): any {
     const k = `${si}!${r},${c}`;
@@ -474,18 +604,47 @@ export class Calc {
     const cell = this.wb.sheets[si]?.cells[key(r, c)];
     const raw = cell?.v;
     let v: any = null;
-    if (raw === undefined || raw === '') v = null;
+    if (raw === undefined || raw === '') {
+      if (this.spill.size || !this.spillReady) {
+        const sp = this.spillAt(si, r, c);
+        if (sp !== null) return sp;
+      }
+      v = null;
+    }
     else if (raw.startsWith('=') && raw.length > 1) {
       if (this.stack.has(k)) return { error: '#CYKLUS!' };
       this.stack.add(k);
+      const prevSheet = this.curSheet;
+      this.curSheet = si;
       try {
-        const res = this.parser.parse(toEngineFormula(raw.slice(1)), { sheet: this.wb.sheets[si].name, row: r + 1, col: c + 1 }, true);
-        v = res && typeof res === 'object' && !Array.isArray(res) && res._error ? { error: res._error } : Array.isArray(res) ? flat(res)[0] : res;
+        // OFFSET potrebuje adresu, nie hodnoty – odovzdáme ju ako text
+        const f = toEngineFormula(raw.slice(1)).replace(/\bOFFSET\(\s*((?:'[^']+'|[A-Za-z0-9_\u00C0-\u017F]+)!)?(\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?)\s*,/gi, (_m, shn, ref) => `OFFSET("${(shn ?? '').replace(/"/g, '')}${ref}",`);
+        const res = this.parser.parse(filterConds(f), { sheet: this.wb.sheets[si].name, row: r + 1, col: c + 1 }, true);
+        if (Array.isArray(res) && (res.length > 1 || (Array.isArray(res[0]) && res[0].length > 1))) {
+          // dynamické pole – rozliatie do susedných prázdnych buniek
+          const rows: any[][] = res.map((x: any) => (Array.isArray(x) ? x : [x]));
+          const s = this.wb.sheets[si];
+          let blocked = false;
+          rows.forEach((row, i) => row.forEach((_x, j) => {
+            if ((i || j) && s.cells[key(r + i, c + j)]?.v) blocked = true;
+          }));
+          if (blocked) v = { error: '#SPILL!' };
+          else {
+            rows.forEach((row, i) => row.forEach((x, j) => {
+              if (i || j) this.spill.set(`${si}!${r + i},${c + j}`, x === undefined ? null : x);
+            }));
+            this.spillSize.set(`${si}!${r},${c}`, { rows: rows.length, cols: Math.max(...rows.map((x) => x.length)) });
+            const mx = this.spillMax.get(si) ?? { r: 0, c: 0 };
+            this.spillMax.set(si, { r: Math.max(mx.r, r + rows.length - 1), c: Math.max(mx.c, c + Math.max(...rows.map((x) => x.length)) - 1) });
+            v = rows[0][0];
+          }
+        } else v = res && typeof res === 'object' && !Array.isArray(res) && res._error ? { error: res._error } : Array.isArray(res) ? flat(res)[0] : res;
         if (v && typeof v === 'object' && 'error' in v === false && v.constructor?.name === 'FormulaError') v = { error: String(v) };
       } catch (e: any) {
         const msg = String(e?.formula ?? e?.details ?? e?.message ?? e);
         v = { error: msg.startsWith('#') ? msg.split(/\s/)[0] : /not implemented/i.test(msg) ? '#NÁZOV?' : '#CHYBA!' };
       }
+      this.curSheet = prevSheet;
       this.stack.delete(k);
     } else if (cell?.s?.nf === 'text') v = raw;
     else {

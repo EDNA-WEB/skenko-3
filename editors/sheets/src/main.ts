@@ -1,4 +1,6 @@
 import { setLang, tr as trUi } from '../../shared/i18n';
+import { askText, confirmBox, setDialogAccent } from '../../shared/dialog';
+setDialogAccent('#1D8A4C');
 import './style.css';
 import { Chart, registerables } from 'chart.js';
 import {
@@ -78,8 +80,8 @@ document.getElementById('app')!.innerHTML = `
 document.body.classList.add('collapsed');
 
 // ---------------- rozmery ----------------
-const colW = (c: number) => sh().colW[c] ?? DEF_W;
-const rowH = (r: number) => (sh().hidden[r] ? 0 : sh().rowH[r] ?? DEF_H);
+const colW = (c: number) => (sh().hideC?.[c] ? 0 : sh().colW[c] ?? DEF_W);
+const rowH = (r: number) => (sh().hidden[r] || sh().hideR?.[r] ? 0 : sh().rowH[r] ?? DEF_H);
 let colX: number[] = [0];
 let rowY: number[] = [0];
 let maxR = 200,
@@ -178,7 +180,7 @@ function cellHtml(r: number, c: number, ox = 0, oy = 0) {
   const h = m ? rowY[m.r + m.rs] - rowY[m.r] : rowH(r);
   if (!h || !w) return '';
   const cell = s.cells[key(r, c)];
-  const v = cell?.v !== undefined && cell.v !== '' ? calc.value(wb.active, r, c) : null;
+  const v = cell?.v !== undefined && cell.v !== '' ? calc.value(wb.active, r, c) : calc.spillAt(wb.active, r, c);
   const st = cell?.s;
   const txt = v === null ? '' : formatValue(v, st);
   const cf = v !== null || s.cf.length ? cfFor(r, c, v) : {};
@@ -200,7 +202,7 @@ function cellHtml(r: number, c: number, ox = 0, oy = 0) {
   if (cell?.note) extra += '<i class="note"></i>';
   if (s.valid[key(r, c)]) extra += '<i class="dd">▾</i>';
   if (s.filter && r === s.filter.r && c >= s.filter.c1 && c <= s.filter.c2) extra += `<i class="fbtn ${s.filter.crit[c] ? 'on' : ''}" data-fcol="${c}">▾</i>`;
-  const style = `left:${colX[c] - ox}px;top:${rowY[r] - oy}px;width:${w}px;height:${h}px;${cellStyle(st)}${cf.fill ? `background:${cf.fill};` : ''}`;
+  const style = `left:${colX[c] - ox}px;top:${rowY[r] - oy}px;width:${w}px;height:${h}px;${cellStyle(st)}${cf.fill ? `background:${cf.fill};` : ''}${cell?.link ? `${st?.color ? '' : 'color:#0563C1;'}text-decoration:underline;` : ''}`;
   return `<div class="${cls}" style="${style}">${esc(txt)}${extra}</div>`;
 }
 let raf = 0;
@@ -336,6 +338,25 @@ function chartData(def: ChartDef) {
     });
   }
   return { labels, datasets };
+}
+/** Graf ako obrázok PNG (base64) – pre .xlsx a tlač; funguje aj pre neaktívny hárok. */
+function chartImage(si: number, def: ChartDef): string | null {
+  try {
+    const keep = wb.active;
+    wb.active = si;
+    const data = chartData(def);
+    wb.active = keep;
+    const cv = document.createElement('canvas');
+    cv.width = def.w * 2;
+    cv.height = def.h * 2;
+    const type = def.type === 'combo' ? 'bar' : def.type === 'area' ? 'line' : def.type;
+    const ch = new Chart(cv, { type: type as any, data, options: { responsive: false, animation: false, devicePixelRatio: 1, plugins: { title: { display: !!def.title, text: def.title, font: { size: 26, weight: 'bold' } }, legend: { display: data.datasets.length > 1 || def.type === 'pie' || def.type === 'doughnut', position: 'bottom', labels: { font: { size: 20 } } } }, scales: def.type === 'pie' || def.type === 'doughnut' ? {} : { x: { ticks: { font: { size: 18 } } }, y: { ticks: { font: { size: 18 } } } } } as any });
+    const url = ch.toBase64Image('image/png');
+    ch.destroy();
+    return url;
+  } catch {
+    return null;
+  }
 }
 function drawCharts() {
   const layer = $('#cells');
@@ -943,15 +964,17 @@ function sheetMenu(i: number) {
     <button class="li" data-m="dup">${I('copy', 20)} Duplikovať hárok</button>
     <button class="li" data-m="left">← Posunúť doľava</button><button class="li" data-m="right">Posunúť doprava →</button>
     ${wb.sheets.length > 1 ? `<button class="li" data-m="del" style="color:#D84343">${I('trash', 20, 1.9, '#D84343')} Odstrániť hárok</button>` : ''}</div>`, (b) =>
-    b.querySelectorAll<HTMLElement>('[data-m]').forEach((x) => (x.onclick = () => {
+    b.querySelectorAll<HTMLElement>('[data-m]').forEach((x) => (x.onclick = async () => {
       const m = x.dataset.m;
       closeSheet();
+      if (m === 'rename') { const n = await askText('Premenovať hárok', 'Názov hárku', wb.sheets[i].name); if (!n?.trim()) return; snapshot(); wb.sheets[i].name = n.trim().slice(0, 31); changed(); renderSheets(); return render(); }
+      if (m === 'del' && !(await confirmBox(`Odstrániť hárok „${wb.sheets[i].name}“?`, 'Odstrániť', true))) return;
       snapshot();
-      if (m === 'rename') { const n = prompt('Názov hárku', wb.sheets[i].name); if (n?.trim()) wb.sheets[i].name = n.trim().slice(0, 31); }
+      if (m === 'rename') {}
       else if (m === 'dup') { const c = JSON.parse(JSON.stringify(wb.sheets[i])); c.name += ' (2)'; c.charts.forEach((ch: any) => (ch.id = uid())); wb.sheets.splice(i + 1, 0, c); }
       else if (m === 'left' && i > 0) { [wb.sheets[i - 1], wb.sheets[i]] = [wb.sheets[i], wb.sheets[i - 1]]; wb.active = i - 1; }
       else if (m === 'right' && i < wb.sheets.length - 1) { [wb.sheets[i + 1], wb.sheets[i]] = [wb.sheets[i], wb.sheets[i + 1]]; wb.active = i + 1; }
-      else if (m === 'del') { if (!confirm(`Odstrániť hárok „${wb.sheets[i].name}“?`)) return; wb.sheets.splice(i, 1); wb.active = Math.max(0, i - 1); }
+      else if (m === 'del') { wb.sheets.splice(i, 1); wb.active = Math.max(0, i - 1); }
       changed();
       renderSheets();
       render();
@@ -1313,7 +1336,10 @@ function contextMenu() {
     ['cut', 'cut', 'Vystrihnúť'], ['copy', 'copy', 'Kopírovať'], ['paste', 'paste', 'Prilepiť'], ['pasteValues', 'paste', 'Prilepiť iba hodnoty'],
     ['clearContent', 'eraser', 'Vymazať obsah'], ['fillDown', 'chev', 'Vyplniť nadol'], ['fillRight', 'chev', 'Vyplniť doprava'],
     ['rowAbove', 'rowAdd', 'Vložiť riadok nad'], ['colLeft', 'colAdd', 'Vložiť stĺpec vľavo'], ['delRow', 'rowDel', 'Odstrániť riadok'], ['delCol', 'colDel', 'Odstrániť stĺpec'],
-    ['note', 'comment', 'Komentár'], ['formatCells', 'cf', 'Formát buniek…'],
+    ['note', 'comment', 'Komentár'], ['link', 'link', 'Odkaz'], ['formatCells', 'cf', 'Formát buniek…'],
+    ['hideRow', 'eyeOff', 'Skryť riadky'], ['hideCol', 'eyeOff', 'Skryť stĺpce'],
+    ...(Object.keys(sh().hideR ?? {}).length || Object.keys(sh().hideC ?? {}).length ? ([['unhide', 'eye', 'Zobraziť skryté riadky a stĺpce']] as [string, string, string][]) : []),
+    ...(sh().cells[key(cur.r, cur.c)]?.link ? ([['openLink', 'link', 'Otvoriť odkaz']] as [string, string, string][]) : []),
   ];
   openSheet(rngAddr(norm(sel)), `<div class="lst">${items.map(([a, ic, l]) => `<button class="li" data-ca="${a}">${I(ic, 20)} ${l}</button>`).join('')}</div>`, (b) =>
     b.querySelectorAll<HTMLElement>('[data-ca]').forEach((x) => (x.onclick = () => { closeSheet(); act(x.dataset.ca!, x); })));
@@ -1430,47 +1456,78 @@ function exportMenu() {
   openSheet('Uložiť a zdieľať', `<div class="lst">
     <button class="li" data-e="xlsx"><span style="width:38px;height:38px;border-radius:10px;background:#1D8A4C;color:#fff;display:grid;place-items:center;font-weight:900;font-size:11px">XLSX</span><span>Tabuľka Excel (.xlsx)<small>otvoríš v Exceli, Google Sheets…</small></span></button>
     <button class="li" data-e="pdf"><span style="width:38px;height:38px;border-radius:10px;background:#E5484D;color:#fff;display:grid;place-items:center;font-weight:900;font-size:12px">PDF</span><span>PDF<small>aktuálny hárok na tlač</small></span></button>
+    ${wb.sheets.length > 1 ? `<button class="li" data-e="pdfAll"><span style="width:38px;height:38px;border-radius:10px;background:#E5484D;color:#fff;display:grid;place-items:center;font-weight:900;font-size:12px">PDF</span><span>PDF – všetky hárky<small>celá tabuľka na tlač</small></span></button>` : ''}
     <button class="li" data-e="csv"><span style="width:38px;height:38px;border-radius:10px;background:#4B5058;color:#fff;display:grid;place-items:center;font-weight:900;font-size:11px">CSV</span><span>CSV<small>aktuálny hárok ako text</small></span></button>
     <button class="li" data-e="print"><span style="width:38px;height:38px;border-radius:10px;background:var(--soft);display:grid;place-items:center">${I('print', 20)}</span><span>Tlačiť</span></button></div>`, (b) =>
     b.querySelectorAll<HTMLElement>('[data-e]').forEach((x) => (x.onclick = () => { closeSheet(); doExport(x.dataset.e!); })));
 }
-function sheetHtml() {
-  const s = sh();
-  const u = usedBounds(s);
-  let h = '<table style="border-collapse:collapse;font:11pt Calibri,sans-serif">';
-  h += '<colgroup>' + Array.from({ length: u.c + 1 }, (_, c) => `<col style="width:${colW(c)}px">`).join('') + '</colgroup>';
-  for (let r = 0; r <= u.r; r++) {
-    if (s.hidden[r]) continue;
-    h += `<tr style="height:${rowH(r)}px">`;
-    for (let c = 0; c <= u.c; c++) {
-      const m = mergeAt(r, c);
-      if (m && (m.r !== r || m.c !== c)) continue;
-      const cell = s.cells[key(r, c)];
-      const v = calc.value(wb.active, r, c);
-      const st = cell?.s;
-      const al = st?.ha ?? (typeof v === 'number' ? 'right' : 'left');
-      const css = cellStyle(st).replace(/box-shadow:[^;]*;/, '') + `text-align:${al};padding:2px 5px;border:${s.grid ? '1px solid #D0D4DA' : '0'};${st?.bd ? `${st.bd.t ? 'border-top:1px solid #555;' : ''}${st.bd.b ? 'border-bottom:1px solid #555;' : ''}${st.bd.l ? 'border-left:1px solid #555;' : ''}${st.bd.r ? 'border-right:1px solid #555;' : ''}` : ''}${st?.wrap ? '' : 'white-space:nowrap;'}`;
-      h += `<td${m ? ` rowspan="${m.rs}" colspan="${m.cs}"` : ''} style="${css}">${esc(formatValue(v, st))}</td>`;
+/** Tlačová podoba hárkov – prispôsobená šírke strany, bez skrytých riadkov a stĺpcov. */
+function sheetHtml(which: 'active' | 'all' = 'active') {
+  const keep = wb.active;
+  const list = which === 'all' ? wb.sheets.map((_, i) => i).filter((i) => Object.keys(wb.sheets[i].cells).length > 0) : [keep];
+  let land = false;
+  const parts: string[] = [];
+  for (const si of list) {
+    wb.active = si;
+    rebuildDims();
+    const s = sh();
+    const u = usedBounds(s);
+    const cols = Array.from({ length: u.c + 1 }, (_, c) => c).filter((c) => colW(c) > 0);
+    const total = cols.reduce((a, c) => a + colW(c), 0);
+    if (total > 700) land = true;
+    let h = '<table style="border-collapse:collapse;font:11pt Calibri,Carlito,sans-serif;table-layout:fixed">';
+    h += '<colgroup>' + cols.map((c) => `<col style="width:${colW(c)}px">`).join('') + '</colgroup>';
+    for (let r = 0; r <= u.r; r++) {
+      if (!rowH(r)) continue;
+      h += `<tr style="height:${rowH(r)}px">`;
+      for (const c of cols) {
+        const m = mergeAt(r, c);
+        if (m && (m.r !== r || m.c !== c)) continue;
+        const cell = s.cells[key(r, c)];
+        const v = calc.value(si, r, c);
+        const st = cell?.s;
+        const cf = v !== null || s.cf.length ? cfFor(r, c, v) : {};
+        const al = st?.ha ?? (typeof v === 'number' ? 'right' : 'left');
+        const bw = st?.bd?.thick ? 2 : 1;
+        const css = cellStyle(st).replace(/box-shadow:[^;]*;/, '') + `text-align:${al};padding:2px 5px;overflow:hidden;border:${s.grid ? '1px solid #D0D4DA' : '0'};${cf.fill ? `background:${cf.fill};` : ''}${st?.bd ? `${st.bd.t ? `border-top:${bw}px solid #555;` : ''}${st.bd.b ? `border-bottom:${bw}px solid #555;` : ''}${st.bd.l ? `border-left:${bw}px solid #555;` : ''}${st.bd.r ? `border-right:${bw}px solid #555;` : ''}` : ''}${st?.wrap ? '' : 'white-space:nowrap;'}${cell?.link && !st?.color ? 'color:#0563C1;text-decoration:underline;' : ''}`;
+        const span = m ? cols.filter((x) => x >= m.c && x < m.c + m.cs).length : 1;
+        h += `<td${m ? ` rowspan="${m.rs}" colspan="${span}"` : ''} style="${css}">${v === null ? '' : esc(formatValue(v, st))}</td>`;
+      }
+      h += '</tr>';
     }
-    h += '</tr>';
+    h += '</table>';
+    for (const d of s.charts) {
+      const img = chartImage(si, d);
+      if (img) h += `<div style="margin-top:14px;break-inside:avoid"><img src="${img}" style="width:${d.w}px;height:${d.h}px;max-width:100%"></div>`;
+    }
+    parts.push(`<section data-w="${Math.max(total, ...s.charts.map((d) => d.w))}" style="break-after:page"><h3>${esc(name)} – ${esc(s.name)}</h3><div class="fit">${h}</div></section>`);
   }
-  h += '</table>';
-  // grafy ako obrázky
-  for (const d of s.charts) { const ch = charts.get(d.id); if (ch) h += `<div style="margin-top:14px;break-inside:avoid"><img src="${ch.toBase64Image()}" style="width:${d.w}px;height:${d.h}px"></div>`; }
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>@page{size:A4 ${u.c > 6 ? 'landscape' : 'portrait'};margin:1.5cm}body{margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}h3{font:700 14pt Calibri,sans-serif;margin:0 0 10px}</style></head><body><h3>${esc(name)} – ${esc(s.name)}</h3>${h}</body></html>`;
+  wb.active = keep;
+  rebuildDims();
+  // prispôsobenie šírke strany (A4, okraje 1,5 cm)
+  const avail = land ? 1010 : 680;
+  const body = parts.map((p) => {
+    const w = +(p.match(/data-w="(\d+(?:\.\d+)?)"/)?.[1] ?? 0);
+    const z = w > avail ? avail / w : 1;
+    return p.replace('<div class="fit">', `<div class="fit" style="zoom:${z.toFixed(3)}">`);
+  });
+  return { html: `<!DOCTYPE html><html><head><meta charset="utf-8"><style>@page{size:A4 ${land ? 'landscape' : 'portrait'};margin:1.5cm}body{margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}h3{font:700 14pt Calibri,Carlito,sans-serif;margin:0 0 10px}section:last-child{break-after:auto}</style></head><body>${body.join('')}</body></html>`, land };
 }
 async function doExport(kind: string) {
   if (editing) commit();
   if (kind === 'xlsx') {
     toast('Pripravujem .xlsx…');
-    try { post({ type: 'export', format: 'xlsx', name, b64: await toXlsx(wb, calc) }); } catch (e: any) { toast('Chyba: ' + e.message); }
+    try { post({ type: 'export', format: 'xlsx', name, b64: await toXlsx(wb, calc, chartImage) }); } catch (e: any) { toast('Chyba: ' + e.message); }
   } else if (kind === 'csv') {
     const s = sh();
     const u = usedBounds(s);
     const rows: string[] = [];
     for (let r = 0; r <= u.r; r++) rows.push(Array.from({ length: u.c + 1 }, (_, c) => { const t = calc.display(wb.active, r, c); return /[;"\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; }).join(';'));
     post({ type: 'export', format: 'csv', name: `${name} - ${s.name}`, text: '\ufeff' + rows.join('\r\n') });
-  } else post({ type: kind === 'print' ? 'print' : 'export', format: 'pdf', name, html: sheetHtml(), fonts: ['Calibri'], page: { size: 'A4', orientation: usedBounds(sh()).c > 6 ? 'landscape' : 'portrait' } });
+  } else {
+    const p = sheetHtml(kind === 'pdfAll' ? 'all' : 'active');
+    post({ type: kind === 'print' ? 'print' : 'export', format: 'pdf', name, html: p.html, fonts: ['Calibri'], page: { size: 'A4', orientation: p.land ? 'landscape' : 'portrait' } });
+  }
 }
 
 // ---------------- akcie ----------------
@@ -1478,7 +1535,7 @@ function act(a: string, el: HTMLElement) {
   const v = el.dataset.v ?? '';
   switch (a) {
     case 'back': if (editing) commit(); save(); return post({ type: 'back' });
-    case 'rename': { const n = prompt('Názov tabuľky', name); if (n?.trim()) { name = n.trim(); post({ type: 'rename', name }); save(); } return; }
+    case 'rename': { askText('Premenovať', 'Názov tabuľky', name).then((n) => { if (n?.trim()) { name = n.trim(); post({ type: 'rename', name }); save(); } }); return; }
     case 'undo': if (!undoStack.length) return; redoStack.push(JSON.stringify(wb)); return restore(undoStack.pop()!);
     case 'redo': if (!redoStack.length) return; undoStack.push(JSON.stringify(wb)); return restore(redoStack.pop()!);
     case 'export': return exportMenu();
@@ -1490,7 +1547,7 @@ function act(a: string, el: HTMLElement) {
     case 'collapse': document.body.classList.toggle('collapsed'); return renderTabs();
     case 'commit': commit(); return;
     case 'cancelEdit': return cancelEdit();
-    case 'goto': { const t = prompt('Prejsť na bunku (napr. B12)', addr(cur.r, cur.c)); const g = t ? parseRange(t) : null; if (g) { sel = g; cur = { r: g.r1, c: g.c1 }; rebuildDims(); ensureVisible(); render(); updateBar(); } return; }
+    case 'goto': { askText('Prejsť na bunku', 'Prejsť na bunku (napr. B12)', addr(cur.r, cur.c)).then((t) => { const g = t ? parseRange(t.trim().toUpperCase()) : null; if (g) { sel = g; cur = { r: g.r1, c: g.c1 }; rebuildDims(); ensureVisible(); render(); updateBar(); } }); return; }
     case 'selAll': sel = { r1: 0, c1: 0, r2: maxR - 1, c2: maxC - 1 }; return render();
     case 'fontPicker': return fontPick();
     case 'sizePicker': return sizePick();
@@ -1537,6 +1594,27 @@ function act(a: string, el: HTMLElement) {
       return openSheet('Vymazať', `<div class="lst"><button class="li" data-c="content">Vymazať obsah</button><button class="li" data-c="format">Vymazať formát</button><button class="li" data-c="all">Vymazať všetko</button></div>`, (b) =>
         b.querySelectorAll<HTMLElement>('[data-c]').forEach((x) => (x.onclick = () => { closeSheet(); clearSel(x.dataset.c as any); })));
     case 'clearContent': return clearSel('content');
+    case 'hideRow': { snapshot(); const g = norm(sel); const s0 = sh(); s0.hideR ??= {}; for (let k = g.r1; k <= g.r2; k++) s0.hideR[k] = true; rebuildDims(); changed(false); return render(); }
+    case 'hideCol': { snapshot(); const g = norm(sel); const s0 = sh(); s0.hideC ??= {}; for (let k = g.c1; k <= g.c2; k++) s0.hideC[k] = true; rebuildDims(); changed(false); return render(); }
+    case 'unhide': { snapshot(); const s0 = sh(); s0.hideR = {}; s0.hideC = {}; rebuildDims(); changed(false); return render(); }
+    case 'openLink': { const l = sh().cells[key(cur.r, cur.c)]?.link; if (l) post({ type: 'openUrl', url: l }); return; }
+    case 'link': {
+      return askText('Odkaz', 'Adresa (web, e-mail)', sh().cells[key(cur.r, cur.c)]?.link ?? 'https://').then((u) => {
+        if (u === null) return;
+        snapshot();
+        const s0 = sh();
+        const k = key(cur.r, cur.c);
+        const c0 = (s0.cells[k] ??= {});
+        const url = u.trim();
+        if (!url || url === 'https://') delete c0.link;
+        else {
+          c0.link = /^(https?:|mailto:)/i.test(url) ? url : url.includes('@') ? 'mailto:' + url : 'https://' + url;
+          if (!c0.v) c0.v = url;
+        }
+        changed(true);
+        render();
+      });
+    }
     case 'rowAbove': return shiftCells('r', norm(sel).r1, 1);
     case 'rowBelow': return shiftCells('r', norm(sel).r2 + 1, 1);
     case 'colLeft': return shiftCells('c', norm(sel).c1, 1);
@@ -1553,13 +1631,15 @@ function act(a: string, el: HTMLElement) {
     case 'fillRight': return fill('right');
     case 'note': {
       const k = key(cur.r, cur.c);
-      const t = prompt('Komentár k bunke ' + addr(cur.r, cur.c), sh().cells[k]?.note ?? '');
-      if (t === null) return;
-      snapshot();
-      const cell = sh().cells[k] ?? {};
-      if (t.trim()) cell.note = t.trim(); else delete cell.note;
-      sh().cells[k] = cell;
-      changed(false); return render();
+      askText('Komentár', 'Komentár k bunke ' + addr(cur.r, cur.c), sh().cells[k]?.note ?? '').then((t) => {
+        if (t === null) return;
+        snapshot();
+        const cell = sh().cells[k] ?? {};
+        if (t.trim()) cell.note = t.trim(); else delete cell.note;
+        sh().cells[k] = cell;
+        changed(false); render();
+      });
+      return;
     }
     case 'chart': return addChart(v as any);
     case 'funcLib': return funcLibrary();
@@ -1654,14 +1734,48 @@ function localizeTemplate(w: Workbook) {
 }
 function csvToWb(text: string): Workbook {
   const s = newSheet('Hárok1');
-  const sep = (text.split('\n')[0].match(/;/g)?.length ?? 0) >= (text.split('\n')[0].match(/,/g)?.length ?? 0) ? ';' : ',';
-  text.replace(/^\ufeff/, '').split(/\r?\n/).forEach((line, r) => {
-    const cells: string[] = [];
-    let cur2 = '', q = false;
-    for (const ch of line) { if (ch === '"') q = !q; else if (ch === sep && !q) { cells.push(cur2); cur2 = ''; } else cur2 += ch; }
-    cells.push(cur2);
-    cells.forEach((v, c) => { if (v) s.cells[key(r, c)] = { v }; });
-  });
+  const t = text.replace(/^\ufeff/, '');
+  // oddeľovač podľa prvého riadku (mimo úvodzoviek): ; , alebo tabulátor
+  const first = t.split(/\r?\n/)[0].replace(/"[^"]*"/g, '');
+  const cnt = (ch: string) => first.split(ch).length - 1;
+  const sep = [';', '\t', ','].sort((a, b) => cnt(b) - cnt(a))[0];
+  const en = sep !== ';';
+  let row: string[] = [], cell = '', q = false, r = 0;
+  const put = () => {
+    row.push(cell);
+    cell = '';
+  };
+  const endRow = () => {
+    put();
+    row.forEach((v0, c) => {
+      let v = v0;
+      // anglické čísla „1,234.56“ alebo „12.5“ → slovenský zápis
+      if (en && /^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(v)) v = v.replace(/,/g, '').replace('.', ',');
+      else if (en && /^-?\d+\.\d+$/.test(v)) v = v.replace('.', ',');
+      if (v !== '') s.cells[key(r, c)] = { v };
+    });
+    row = [];
+    r++;
+  };
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (q) {
+      if (ch === '"') {
+        if (t[i + 1] === '"') { cell += '"'; i++; }
+        else q = false;
+      } else cell += ch;
+    } else if (ch === '"' && cell === '') q = true;
+    else if (ch === sep) put();
+    else if (ch === '\r') { /* nič */ }
+    else if (ch === '\n') endRow();
+    else cell += ch;
+  }
+  if (cell !== '' || row.length) endRow();
+  for (let c = 0; c < 30; c++) {
+    let mx = 0;
+    for (let rr = 0; rr < Math.min(r, 200); rr++) mx = Math.max(mx, (s.cells[key(rr, c)]?.v ?? '').length);
+    if (mx > 10) s.colW[c] = Math.min(320, mx * 8 + 16);
+  }
   return { sheets: [s], active: 0 };
 }
 (window as any).__skenko = handle;

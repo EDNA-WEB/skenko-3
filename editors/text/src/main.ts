@@ -1,4 +1,5 @@
 import { setLang, tr } from '../../shared/i18n';
+import { askText } from '../../shared/dialog';
 import './style.css';
 import { docxToHtml } from './docxImport';
 import { Editor } from '@tiptap/core';
@@ -1227,9 +1228,13 @@ function act(a: string, el: HTMLElement) {
     case 'cols': page.columns = +v; applyPage(); scheduleSave(); return renderBody();
     case 'watermark':
       return openSheet('Vodoznak', `<div class="lst">${['DÔVERNÉ', 'KONCEPT', 'VZOR', 'KÓPIA', 'NEPLATNÉ'].map((t) => `<button class="li" data-w="${t}">${t}</button>`).join('')}<button class="li" data-w="__own">Vlastný text…</button><button class="li" data-w="">Bez vodoznaku</button></div>`, (b) =>
-        b.querySelectorAll('[data-w]').forEach((x: any) => (x.onclick = () => {
+        b.querySelectorAll('[data-w]').forEach((x: any) => (x.onclick = async () => {
           let w = x.dataset.w;
-          if (w === '__own') w = prompt('Text vodoznaku', page.watermark ?? '') ?? '';
+          if (w === '__own') {
+            const t = await askText('Vodoznak', 'Text vodoznaku', page.watermark ?? '');
+            if (t === null) return;
+            w = t;
+          }
           page.watermark = w || null;
           applyPage(); scheduleSave(); closeSheet(); renderBody();
         })));

@@ -2,6 +2,10 @@
 import {
   AlignmentType,
   BorderStyle,
+  CommentRangeEnd,
+  CommentRangeStart,
+  CommentReference,
+  Textbox,
   Document,
   ExternalHyperlink,
   Footer,
@@ -51,6 +55,9 @@ const UL: Record<string, (typeof UnderlineType)[keyof typeof UnderlineType]> = {
   dashed: UnderlineType.DASH,
   wavy: UnderlineType.WAVE,
 };
+
+// komentáre k textu (značka „comment“ v editore) → komentáre Wordu
+let comments: { id: number; text: string }[] = [];
 
 function runs(nodes: J[] | undefined, base: any = {}): any[] {
   const out: any[] = [];
@@ -112,8 +119,26 @@ function runs(nodes: J[] | undefined, base: any = {}): any[] {
           break;
       }
     }
+    const cm = (n.marks ?? []).find((m) => m.type === 'comment');
+    let cid = -1;
+    if (cm) {
+      const prev = comments[comments.length - 1];
+      // susedné kúsky toho istého komentára spojíme do jedného
+      if (prev && prev.text === (cm.attrs?.text ?? '') && (out as any).__lastComment === prev.id) {
+        out.splice(out.length - 2, 2);
+        cid = prev.id;
+      } else {
+        cid = comments.length;
+        comments.push({ id: cid, text: cm.attrs?.text ?? '' });
+        out.push(new CommentRangeStart(cid));
+      }
+    }
     if (link) out.push(new ExternalHyperlink({ link, children: [new TextRun({ ...o, style: 'Hyperlink' })] }));
     else out.push(new TextRun(o));
+    if (cid >= 0) {
+      out.push(new CommentRangeEnd(cid), new TextRun({ children: [new CommentReference(cid)] }));
+      (out as any).__lastComment = cid;
+    } else (out as any).__lastComment = -1;
   }
   return out;
 }
@@ -331,6 +356,7 @@ export async function toDocx(doc: J, page: PageSettings, title: string): Promise
     return out;
   }
 
+  comments = [];
   const children = blocks(doc.content);
   const size = PAGE_SIZES[page.size] ?? PAGE_SIZES.A4;
   const land = page.orientation === 'landscape';
@@ -342,6 +368,8 @@ export async function toDocx(doc: J, page: PageSettings, title: string): Promise
   const pb = page.border ? { style: BorderStyle.SINGLE, size: 8, color: '7F7F7F', space: 24 } : undefined;
 
   const d = new Document({
+    background: page.color ? { color: hex(page.color) } : undefined,
+    comments: comments.length ? { children: comments.map((c) => ({ id: c.id, author: 'SKENKO', initials: 'SK', date: new Date(), children: [new Paragraph(c.text || ' ')] })) } : undefined,
     creator: 'SKENKO Text',
     title,
     description: 'Developed by Matúš Bereš',
@@ -371,7 +399,17 @@ export async function toDocx(doc: J, page: PageSettings, title: string): Promise
           },
           column: page.columns > 1 ? { count: page.columns, space: 708 } : undefined,
         },
-        headers: hdr ? { default: new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: hdr, color: '6B7079', size: 18 })] })] }) } : undefined,
+        headers:
+          hdr || page.watermark
+            ? {
+                default: new Header({
+                  children: [
+                    new Paragraph({ alignment: AlignmentType.RIGHT, children: hdr ? [new TextRun({ text: hdr, color: '6B7079', size: 18 })] : [] }),
+                    ...(page.watermark ? [watermark(page.watermark, land ? size.h : size.w)] : []),
+                  ],
+                }),
+              }
+            : undefined,
         footers: footerKids.length
           ? { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: footerKids.map((r) => r) })] }) }
           : undefined,
@@ -380,4 +418,18 @@ export async function toDocx(doc: J, page: PageSettings, title: string): Promise
     ],
   });
   return Packer.toBase64String(d);
+}
+
+/** Vodoznak – šikmý svetlosivý text cez stred každej strany (v hlavičke, za textom). */
+function watermark(text: string, pageWmm: number) {
+  const len = Math.max(4, text.length);
+  const pt = Math.min(90, Math.round(((pageWmm * 2.2) / len) * 1.6));
+  return new Paragraph({
+    children: [
+      new Textbox({
+        style: { position: 'absolute', width: `${Math.round(pageWmm * 1.1)}mm`, height: `${Math.round(pt * 1.5)}pt`, rotation: -45, zIndex: -1, positionHorizontal: 'center', positionHorizontalRelative: 'page', positionVertical: 'center', positionVerticalRelative: 'page', wrapStyle: 'none' } as any,
+        children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text, size: pt * 2, bold: true, color: 'D9D9D9' })] })],
+      }) as any,
+    ],
+  });
 }

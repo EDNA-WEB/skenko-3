@@ -1,6 +1,6 @@
 import { LANG, tr } from '../i18n';
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, View } from 'react-native';
 import { WebView as RNWebView } from 'react-native-webview';
 const WebView: any = RNWebView;
 import * as Sharing from 'expo-sharing';
@@ -65,6 +65,13 @@ export default function TextEditor({ id, kind = 'text', then }: { id: string; ki
         if (c && (c.xlsxB64 || c.docxB64) && !c.wb && !c.doc) deleteOffice(id);
         Alert.alert(kind === 'sheets' ? 'Tabuľka' : 'Dokument', `${tr(String(m.message ?? 'Súbor sa nepodarilo otvoriť.'))}`);
         nav.back();
+        break;
+      }
+      case 'openUrl': {
+        // odkaz z bunky alebo textu – web, e-mail alebo telefón; iné schémy neotvárame
+        const raw = String(m.url ?? '').trim();
+        const url = /^(https?:|mailto:|tel:)/i.test(raw) ? raw : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw) ? `mailto:${raw}` : /^[\w-]+(\.[\w-]+)+/.test(raw) ? `https://${raw}` : '';
+        if (url) Linking.openURL(url).catch(() => Alert.alert(tr('Odkaz'), tr('Odkaz sa nepodarilo otvoriť.')));
         break;
       }
       case 'rename':
