@@ -41,9 +41,13 @@ jobs:
         env:
           CI: 1
           EXPO_OFFLINE: 1
-      - name: Kompilácia natívneho kódu (Kotlin/Java)
+      - name: Kompilácia (overenie, že sa appka zostaví)
         working-directory: android
         run: |
           sed -i 's/^reactNativeArchitectures=.*/reactNativeArchitectures=arm64-v8a/' gradle.properties
           sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g/' gradle.properties
-          ./gradlew :app:compileReleaseKotlin :app:processReleaseManifest --no-daemon
+          ./gradlew assembleRelease --no-daemon
+      - name: Veľkosť APK (APK sa nikam nenahráva)
+        run: |
+          ls -la android/app/build/outputs/apk/release/
+          unzip -v android/app/build/outputs/apk/release/app-release.apk | sort -k3 -n -r | head -15
