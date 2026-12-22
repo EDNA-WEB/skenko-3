@@ -1,6 +1,6 @@
-import { FileText, ScanLine, Sheet, FileType2 } from 'lucide-react-native';
+import { FileText, ScanLine, Sheet, FileType2, Presentation } from 'lucide-react-native';
 
-export type ModuleKey = 'scan' | 'text' | 'sheets' | 'pdf';
+export type ModuleKey = 'scan' | 'text' | 'sheets' | 'slides' | 'pdf';
 
 export const MODULES: Record<
   ModuleKey,
@@ -36,6 +36,16 @@ export const MODULES: Record<
     desc: 'Tabuľky, vzorce, grafy, kompatibilné s .xlsx',
     Icon: Sheet,
   },
+  slides: {
+    key: 'slides',
+    name: 'Slides',
+    color: '#EE7A1B',
+    soft: '#FFF1E5',
+    fg: '#FFFFFF',
+    dark: '#C85E08',
+    desc: 'Prezentácie, snímky a prezentovanie, kompatibilné s .pptx',
+    Icon: Presentation,
+  },
   pdf: {
     key: 'pdf',
     name: 'PDF',
@@ -48,4 +58,4 @@ export const MODULES: Record<
   },
 };
 
-export const MODULE_ORDER: ModuleKey[] = ['scan', 'text', 'sheets', 'pdf'];
+export const MODULE_ORDER: ModuleKey[] = ['scan', 'text', 'sheets', 'slides', 'pdf'];

@@ -15,7 +15,7 @@ function guessName(uri: string) {
   return '';
 }
 
-function kindOf(bytes: Uint8Array, name: string): 'pdf' | 'docx' | 'xlsx' | 'csv' | null {
+function kindOf(bytes: Uint8Array, name: string): 'pdf' | 'docx' | 'xlsx' | 'pptx' | 'csv' | null {
   if (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) return 'pdf';
   if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
     const sub = bytes.subarray(0, Math.min(bytes.length, 400000));
@@ -23,6 +23,7 @@ function kindOf(bytes: Uint8Array, name: string): 'pdf' | 'docx' | 'xlsx' | 'csv
     for (let i = 0; i < sub.length; i += 8192) head += String.fromCharCode.apply(null, Array.from(sub.subarray(i, i + 8192)));
     if (head.includes('word/')) return 'docx';
     if (head.includes('xl/')) return 'xlsx';
+    if (head.includes('ppt/')) return 'pptx';
   }
   if (/\.csv$/i.test(name)) return 'csv';
   return null;
@@ -42,7 +43,7 @@ export async function openIncoming(url: string | null | undefined, nameHint?: st
     const bytes = await dst.bytes();
     const name0 = nameHint || guessName(url);
     const kind = kindOf(bytes, name0);
-    const base = (name0 || 'Otvorený súbor').replace(/\.(pdf|docx|xlsx|csv)$/i, '');
+    const base = (name0 || 'Otvorený súbor').replace(/\.(pdf|docx|xlsx|pptx|csv)$/i, '');
     if (kind === 'pdf') {
       const d = await importPdf(dst.uri, base);
       if (!d) return;
@@ -56,12 +57,16 @@ export async function openIncoming(url: string | null | undefined, nameHint?: st
       const f = createOffice('sheets', base, { xlsxB64: await dst.base64() });
       nav.module('sheets');
       nav.push({ name: 'sheetEditor', id: f.id });
+    } else if (kind === 'pptx') {
+      const f = createOffice('slides', base, { pptxB64: await dst.base64() });
+      nav.module('slides');
+      nav.push({ name: 'slidesEditor', id: f.id });
     } else if (kind === 'csv') {
       const f = createOffice('sheets', base, { csv: await dst.text() });
       nav.module('sheets');
       nav.push({ name: 'sheetEditor', id: f.id });
     } else {
-      Alert.alert('Neznámy súbor', 'SKENKO vie otvoriť PDF, Word (.docx), Excel (.xlsx) a CSV.');
+      Alert.alert('Neznámy súbor', 'SKENKO vie otvoriť PDF, Word (.docx), Excel (.xlsx), PowerPoint (.pptx) a CSV.');
     }
     try {
       dst.delete();

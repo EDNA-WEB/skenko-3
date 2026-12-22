@@ -8,14 +8,14 @@ import { ModuleHeader } from './modui';
 import { BrandIcon, FRAME } from '../brand/Logo';
 import { MODULES } from '../modules';
 
-export type OHTemplate = { key: string; name: string; desc: string };
+export type OHTemplate = { key: string; name: string; desc: string; colors?: [string, string] };
 export type OHFile = { id: string; name: string; meta: string; preview?: string };
 
-const GRAD = { text: ['#4A86F2', '#1F52C7'], sheets: ['#2AA565', '#106B3A'] } as const;
+const GRAD = { text: ['#4A86F2', '#1F52C7'], sheets: ['#2AA565', '#106B3A'], slides: ['#FF9A3D', '#D4590A'] } as const;
 
-/** Spoločná úvodná obrazovka pre SKENKO Text a SKENKO Sheets. */
+/** Spoločná úvodná obrazovka pre SKENKO Text, Sheets a Slides. */
 export function OfficeHome(p: {
-  m: 'text' | 'sheets';
+  m: 'text' | 'sheets' | 'slides';
   title: string;
   sub: string;
   newLabel: string;
@@ -72,7 +72,7 @@ export function OfficeHome(p: {
         {p.templates.map((t) => (
           <Pressable key={t.key} onPress={() => p.onNew(t.key)} style={({ pressed }) => [st.tpl, pressed && { opacity: 0.75 }]}>
             <View style={[st.tplPrev, { backgroundColor: M.soft }]}>
-              {p.m === 'text' ? <MiniPage accent={M.color} /> : <MiniGrid accent={M.color} />}
+              {p.m === 'text' ? <MiniPage accent={M.color} /> : p.m === 'slides' ? <MiniSlide accent={t.colors?.[1] ?? M.color} bg={t.colors?.[0]} /> : <MiniGrid accent={M.color} />}
             </View>
             <T style={st.tplT} numberOfLines={1}>
               {t.name}
@@ -94,7 +94,7 @@ export function OfficeHome(p: {
         <View style={st.list}>
           {p.files.map((f, i) => (
             <Pressable key={f.id} onPress={() => p.onOpen(f.id)} style={({ pressed }) => [st.row, i > 0 && st.sep, pressed && { backgroundColor: C.soft }]}>
-              <View style={st.thumb}>{p.m === 'text' ? <MiniPage accent={M.color} small /> : <MiniGrid accent={M.color} small />}</View>
+              <View style={st.thumb}>{p.m === 'text' ? <MiniPage accent={M.color} small /> : p.m === 'slides' ? <MiniSlide accent={M.color} small /> : <MiniGrid accent={M.color} small />}</View>
               <View style={{ flex: 1 }}>
                 <T style={{ fontFamily: F.b, fontSize: 15 }} numberOfLines={1}>
                   {f.name}
@@ -165,3 +165,15 @@ const st = StyleSheet.create({
   sep: { borderTopWidth: 1, borderTopColor: C.line },
   thumb: { width: 46, height: 52, borderRadius: 10, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' },
 });
+
+function MiniSlide({ accent, small, bg = '#1F3460' }: { accent: string; small?: boolean; bg?: string }) {
+  const w = small ? 40 : 84;
+  return (
+    <View style={{ width: w, height: (w * 9) / 16, backgroundColor: bg, borderRadius: 3, padding: small ? 4 : 8, justifyContent: 'center', overflow: 'hidden', elevation: 1 }}>
+      <View style={{ position: 'absolute', right: -w * 0.15, top: -w * 0.2, width: w * 0.5, height: w * 0.5, borderRadius: w, backgroundColor: accent }} />
+      <View style={{ height: small ? 1.5 : 3, width: '22%', backgroundColor: accent, borderRadius: 2, marginBottom: small ? 2 : 4 }} />
+      <View style={{ height: small ? 3 : 6, width: '60%', backgroundColor: '#fff', borderRadius: 2, marginBottom: small ? 2 : 4 }} />
+      <View style={{ height: small ? 1.5 : 3, width: '40%', backgroundColor: '#9AA6C2', borderRadius: 2 }} />
+    </View>
+  );
+}

@@ -61,6 +61,14 @@
             {
               "scheme": "file",
               "mimeType": "text/csv"
+            },
+            {
+              "scheme": "content",
+              "mimeType": "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+            },
+            {
+              "scheme": "file",
+              "mimeType": "application/vnd.openxmlformats-officedocument.presentationml.presentation"
             }
           ]
         }

@@ -54,6 +54,7 @@ export default function Hub() {
     scan: scans.filter((d) => d.kind === 'scan').length,
     text: office.filter((f) => f.kind === 'text').length,
     sheets: office.filter((f) => f.kind === 'sheets').length,
+    slides: office.filter((f) => f.kind === 'slides').length,
     pdf: scans.length,
   };
   const recent: Recent[] = [

@@ -4,7 +4,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { useSyncExternalStore } from 'react';
 import { newId } from './store';
 
-export type OfficeKind = 'text' | 'sheets';
+export type OfficeKind = 'text' | 'sheets' | 'slides';
 export type OfficeFile = {
   id: string;
   kind: OfficeKind;
@@ -136,7 +136,7 @@ export function deleteAllOffice() {
 }
 
 export function nextName(kind: OfficeKind) {
-  const base = tr(kind === 'text' ? 'Dokument' : 'Tabuľka');
+  const base = tr(kind === 'text' ? 'Dokument' : kind === 'slides' ? 'Prezentácia' : 'Tabuľka');
   const names = new Set(files.map((f) => f.name));
   let n = 1;
   while (names.has(`${base} ${n}`)) n++;

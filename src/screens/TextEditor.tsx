@@ -1,6 +1,6 @@
 import { LANG, tr } from '../i18n';
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, Linking, View } from 'react-native';
 import { WebView as RNWebView } from 'react-native-webview';
 const WebView: any = RNWebView;
 import * as Sharing from 'expo-sharing';
@@ -19,8 +19,9 @@ import { nav, withBusy } from '../nav';
 import { safeName } from '../pdf';
 import { ActionSheet, SheetItem } from '../components/ui';
 import { C } from '../theme';
+import { setPresenting } from '../presenting';
 
-export default function TextEditor({ id, kind = 'text', then }: { id: string; kind?: 'text' | 'sheets'; then?: 'pdf' }) {
+export default function TextEditor({ id, kind = 'text', then }: { id: string; kind?: 'text' | 'sheets' | 'slides'; then?: 'pdf' }) {
   const web = useRef<any>(null);
   const [base, setBase] = useState<string | null>(null);
   const [html, setHtml] = useState<string | null>(null);
@@ -33,6 +34,19 @@ export default function TextEditor({ id, kind = 'text', then }: { id: string; ki
     editorHtml(kind)
       .then(setHtml)
       .catch((e) => Alert.alert('Editor sa nepodarilo otvoriť', String(e?.message ?? e)));
+  }, [kind]);
+
+  // prezentácie: hardvérové tlačidlo Späť ukončí prezentovanie / úpravu skôr, než zavrie editor
+  useEffect(() => {
+    if (kind !== 'slides') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      send({ type: 'hwBack' });
+      return true;
+    });
+    return () => {
+      sub.remove();
+      setPresenting(false);
+    };
   }, [kind]);
 
   const send = (m: any) => web.current?.injectJavaScript(`window.__skenko && window.__skenko(${JSON.stringify(m)}); true;`);
@@ -48,12 +62,14 @@ export default function TextEditor({ id, kind = 'text', then }: { id: string; ki
     switch (m.type) {
       case 'ready': {
         const c: any = (await readContent(id)) ?? {};
-        if (kind === 'sheets') send({ type: 'load', lang: LANG, then, name: f?.name ?? tr('Tabuľka'), wb: c.wb, template: c.template, xlsxB64: c.xlsxB64, csv: c.csv });
+        if (kind === 'slides') send({ type: 'load', lang: LANG, name: f?.name ?? tr('Prezentácia'), deck: c.deck, template: c.template, pptxB64: c.pptxB64, isNew: !!c.isNew });
+        else if (kind === 'sheets') send({ type: 'load', lang: LANG, then, name: f?.name ?? tr('Tabuľka'), wb: c.wb, template: c.template, xlsxB64: c.xlsxB64, csv: c.csv });
         else send({ type: 'load', lang: LANG, then, name: f?.name ?? tr('Dokument'), doc: c.doc, html: c.html, docxB64: c.docxB64, page: c.page, isNew: !!c.isNew });
         break;
       }
       case 'save':
-        if (kind === 'sheets') writeContent(id, { wb: m.wb }, { preview: m.preview, sheets: m.sheets });
+        if (kind === 'slides') writeContent(id, { deck: m.deck }, { preview: m.preview, pages: m.slides });
+        else if (kind === 'sheets') writeContent(id, { wb: m.wb }, { preview: m.preview, sheets: m.sheets });
         else writeContent(id, { doc: m.doc, page: m.page }, { preview: m.preview, words: m.words, pages: m.pages });
         break;
       case 'back':
@@ -62,8 +78,8 @@ export default function TextEditor({ id, kind = 'text', then }: { id: string; ki
       case 'openFailed': {
         // nečitateľný súbor – nič neprepisujeme; prázdnu položku po importe odstránime
         const c: any = await readContent(id).catch(() => null);
-        if (c && (c.xlsxB64 || c.docxB64) && !c.wb && !c.doc) deleteOffice(id);
-        Alert.alert(kind === 'sheets' ? 'Tabuľka' : 'Dokument', `${tr(String(m.message ?? 'Súbor sa nepodarilo otvoriť.'))}`);
+        if (c && (c.xlsxB64 || c.docxB64 || c.pptxB64) && !c.wb && !c.doc && !c.deck) deleteOffice(id);
+        Alert.alert(tr(kind === 'sheets' ? 'Tabuľka' : kind === 'slides' ? 'Prezentácia' : 'Dokument'), `${tr(String(m.message ?? 'Súbor sa nepodarilo otvoriť.'))}`);
         nav.back();
         break;
       }
@@ -80,6 +96,8 @@ export default function TextEditor({ id, kind = 'text', then }: { id: string; ki
       case 'export':
         if (m.format === 'docx') await shareBase64(m.b64, `${safeName(m.name)}.docx`, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
         else if (m.format === 'xlsx') await shareBase64(m.b64, `${safeName(m.name)}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        else if (m.format === 'pptx') await shareBase64(m.b64, `${safeName(m.name)}.pptx`, 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
+        else if (m.format === 'png') await shareBase64(m.b64, `${safeName(m.name)}.png`, 'image/png');
         else if (m.format === 'txt') await shareText(m.text, `${safeName(m.name)}.txt`);
         else if (m.format === 'csv') await shareText(m.text, `${safeName(m.name)}.csv`, 'text/csv');
         else if (m.format === 'pdf') await withBusy('Vytváram PDF…', () => makePdf(m, false));
@@ -87,8 +105,12 @@ export default function TextEditor({ id, kind = 'text', then }: { id: string; ki
       case 'print':
         await withBusy('Pripravujem tlač…', () => makePdf(m, true));
         break;
+      case 'present':
+        // na výšku zostáva len režim prednášajúceho (pult na telefóne)
+        await setPresenting(!!m.on, !m.presenter);
+        break;
       case 'pick':
-        if (m.what === 'image' || m.what === 'camera') await pickImage(m.what === 'camera');
+        if (m.what === 'image' || m.what === 'camera') await pickImage(m.what === 'camera', m.purpose);
         else if (m.what === 'scan') pickScan();
         break;
     }
@@ -112,6 +134,16 @@ export default function TextEditor({ id, kind = 'text', then }: { id: string; ki
   async function makePdf(m: any, printOnly: boolean) {
     const fontCss = await embeddedFontCss(m.fonts ?? ['Calibri', 'Cambria']);
     const full = m.html.replace('<style>', `<style>${fontCss}`);
+    if (m.w && m.h) {
+      // snímky: veľkosť strany priamo v bodoch
+      if (printOnly) return void (await Print.printAsync({ html: full, width: m.w, height: m.h }));
+      const { uri } = await Print.printToFileAsync({ html: full, width: m.w, height: m.h });
+      const out = new File(Paths.cache, `${safeName(m.name)}.pdf`);
+      if (out.exists) out.delete();
+      new File(uri).copySync(out);
+      await Sharing.shareAsync(out.uri, { mimeType: 'application/pdf', dialogTitle: m.name });
+      return;
+    }
     const sizes: Record<string, [number, number]> = { A4: [210, 297], A5: [148, 210], A3: [297, 420], Letter: [215.9, 279.4], Legal: [215.9, 355.6], DL: [110, 220] };
     let [w, h] = sizes[m.page?.size] ?? sizes.A4;
     if (m.page?.orientation === 'landscape') [w, h] = [h, w];
@@ -129,7 +161,7 @@ export default function TextEditor({ id, kind = 'text', then }: { id: string; ki
     await Sharing.shareAsync(out.uri, { mimeType: 'application/pdf', dialogTitle: m.name });
   }
 
-  async function pickImage(camera: boolean) {
+  async function pickImage(camera: boolean, purpose?: string) {
     try {
       if (camera) {
         const p = await ImagePicker.requestCameraPermissionsAsync();
@@ -141,10 +173,11 @@ export default function TextEditor({ id, kind = 'text', then }: { id: string; ki
       if (r.canceled || !r.assets?.[0]) return;
       const a = r.assets[0];
       const ctx = ImageManipulator.manipulate(a.uri);
-      if ((a.width ?? 0) > 1400) ctx.resize({ width: 1400 });
+      const maxW = kind === 'slides' ? (purpose === 'bg' ? 1920 : 1600) : 1400;
+      if ((a.width ?? 0) > maxW) ctx.resize({ width: maxW });
       const img = await ctx.renderAsync();
       const res = await img.saveAsync({ format: SaveFormat.JPEG, compress: 0.78, base64: true });
-      send({ type: 'insertImage', src: `data:image/jpeg;base64,${res.base64}`, width: Math.min(480, res.width) });
+      send({ type: 'insertImage', src: `data:image/jpeg;base64,${res.base64}`, width: Math.min(480, res.width), height: res.height, purpose });
     } catch (e: any) {
       Alert.alert('Obrázok sa nepodarilo vložiť', String(e?.message ?? e));
     }

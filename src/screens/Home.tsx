@@ -6,7 +6,7 @@ import { ActionSheet, Empty, PromptModal, SheetItem, T } from '../components/ui'
 import { BrandIcon, BrandKey } from '../brand/Logo';
 import { Doc, deleteDoc, formatDate, formatSize, patchDoc, useStore } from '../store';
 import { OfficeFile, deleteOffice, duplicateOffice, renameOffice, useOffice } from '../files';
-import { nav, scanNew, sharePdf, withBusy } from '../nav';
+import { nav, officeRoute, scanNew, sharePdf, withBusy } from '../nav';
 import { isFav, toggleFav, useFav } from '../favorites';
 import { addFolder, folderName, listPhoneFiles, removeFolder, useFolders } from '../phoneFolders';
 import { openIncoming } from '../incoming';
@@ -55,8 +55,8 @@ export default function Home() {
           k: f.kind as BrandKey,
           name: f.name,
           t: f.updated,
-          meta: [formatDate(f.updated), f.kind === 'sheets' ? plural(f.sheets ?? 1, 'hárok', 'hárky', 'hárkov') : plural(f.pages ?? 1, 'strana', 'strany', 'strán')].join(' · '),
-          open: () => nav.push(f.kind === 'text' ? { name: 'textEditor', id: f.id } : { name: 'sheetEditor', id: f.id }),
+          meta: [formatDate(f.updated), f.kind === 'sheets' ? plural(f.sheets ?? 1, 'hárok', 'hárky', 'hárkov') : f.kind === 'slides' ? plural(f.pages ?? 1, 'snímka', 'snímky', 'snímok') : plural(f.pages ?? 1, 'strana', 'strany', 'strán')].join(' · '),
+          open: () => nav.push(officeRoute(f.kind, f.id)),
           off: f,
         })),
       ].sort((a, b) => (asc ? a.t - b.t : b.t - a.t)),
@@ -115,6 +115,7 @@ export default function Home() {
               ['scan', 'Skenovať', () => scanNew()],
               ['text', 'Dokument', () => nav.module('text')],
               ['sheets', 'Tabuľka', () => nav.module('sheets')],
+              ['slides', 'Prezentácia', () => nav.module('slides')],
               ['pdf', 'PDF', () => nav.module('pdf')],
             ] as [BrandKey, string, () => void][]
           ).map(([k, l, on]) => (

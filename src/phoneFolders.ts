@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { Directory, File, Paths } from 'expo-file-system';
 
 /** Priečinky z telefónu, ktoré používateľ povolil (Android: prístup cez výber priečinka). */
-export type PhoneFile = { uri: string; name: string; size: number; modified: number; kind: 'pdf' | 'text' | 'sheets' };
+export type PhoneFile = { uri: string; name: string; size: number; modified: number; kind: 'pdf' | 'text' | 'sheets' | 'slides' };
 const store = new File(Paths.document, 'skenko-folders.json');
 let folders: string[] = [];
 try {
@@ -41,7 +41,7 @@ export function removeFolder(uri: string) {
 }
 
 const kindOf = (n: string): PhoneFile['kind'] | null =>
-  /\.pdf$/i.test(n) ? 'pdf' : /\.(docx|txt)$/i.test(n) ? 'text' : /\.(xlsx|csv)$/i.test(n) ? 'sheets' : null;
+  /\.pdf$/i.test(n) ? 'pdf' : /\.(docx|txt)$/i.test(n) ? 'text' : /\.(xlsx|csv)$/i.test(n) ? 'sheets' : /\.pptx$/i.test(n) ? 'slides' : null;
 
 export function folderName(uri: string) {
   try {

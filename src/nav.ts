@@ -18,6 +18,7 @@ export type Route =
   | { name: 'scanTools' }
   | { name: 'textEditor'; id: string; then?: 'pdf' }
   | { name: 'sheetEditor'; id: string; then?: 'pdf' }
+  | { name: 'slidesEditor'; id: string }
   | { name: 'pdfEditor'; id: string; tool?: string }
   | { name: 'scanner' }
   | { name: 'ocrResult' }
@@ -160,4 +161,9 @@ export async function sharePdf(d: Doc) {
     const uri = sharedPdfCopy(d);
     await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: d.name, UTI: 'com.adobe.pdf' });
   });
+}
+
+/** Obrazovka editora pre súbor SKENKO Text / Sheets / Slides. */
+export function officeRoute(kind: 'text' | 'sheets' | 'slides', id: string): Route {
+  return kind === 'text' ? { name: 'textEditor', id } : kind === 'slides' ? { name: 'slidesEditor', id } : { name: 'sheetEditor', id };
 }

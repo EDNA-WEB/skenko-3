@@ -8,7 +8,7 @@ import { ModLogo } from '../components/modui';
 import { MODULES, ModuleKey } from '../modules';
 import { docText, formatDate, norm, useStore } from '../store';
 import { useOffice } from '../files';
-import { nav } from '../nav';
+import { nav, officeRoute } from '../nav';
 
 type Item = { key: string; m: ModuleKey; name: string; t: number; text: string; thumb?: string; sub: string; open: () => void; hitPage?: number };
 
@@ -39,10 +39,10 @@ export default function Files({ search }: { search?: boolean }) {
       name: o.name,
       t: o.updated,
       text: o.name + '\n' + (o.preview ?? ''),
-      sub: o.kind === 'text' ? `${o.words ?? 0} slov` : 'tabuľka',
+      sub: o.kind === 'text' ? `${o.words ?? 0} slov` : o.kind === 'slides' ? 'prezentácia' : 'tabuľka',
       open: () => {
         nav.module(o.kind);
-        nav.push(o.kind === 'text' ? { name: 'textEditor', id: o.id } : { name: 'sheetEditor', id: o.id });
+        nav.push(officeRoute(o.kind, o.id));
       },
     })),
   ].sort((a, b) => b.t - a.t);
@@ -81,7 +81,7 @@ export default function Files({ search }: { search?: boolean }) {
         )}
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ flexDirection: 'row', gap: 8, paddingHorizontal: 20, paddingBottom: 12 }}>
-        {[null, 'scan', 'text', 'sheets', 'pdf'].map((k) => {
+        {[null, 'scan', 'text', 'sheets', 'slides', 'pdf'].map((k) => {
           const on = f === k;
           const M = k ? MODULES[k as ModuleKey] : null;
           return (

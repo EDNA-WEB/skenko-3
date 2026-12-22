@@ -3,13 +3,14 @@ import { View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 /** Identita SKENKO – spoločný rám (rohy skenera) + vnútorný znak modulu. */
-export type BrandKey = 'suite' | 'scan' | 'text' | 'sheets' | 'pdf';
+export type BrandKey = 'suite' | 'scan' | 'text' | 'sheets' | 'slides' | 'pdf';
 
 export const BRAND: Record<BrandKey, { bg: [string, string]; fg: string; name: string }> = {
   suite: { bg: ['#FFD43B', '#FFC40C'], fg: '#141414', name: '3' },
   scan: { bg: ['#FFD43B', '#FFC40C'], fg: '#141414', name: 'Scan' },
   text: { bg: ['#4A86F2', '#2459D1'], fg: '#FFFFFF', name: 'Text' },
   sheets: { bg: ['#28A161', '#157240'], fg: '#FFFFFF', name: 'Sheets' },
+  slides: { bg: ['#FF9A3D', '#D9600B'], fg: '#FFFFFF', name: 'Slides' },
   pdf: { bg: ['#F25557', '#C9252B'], fg: '#FFFFFF', name: 'PDF' },
 };
 
@@ -38,12 +39,20 @@ export function Glyph({ k, fg, dark }: { k: BrandKey; fg: string; dark?: boolean
           <Path d="M42.5 51.5h13M42.5 57.5h9" stroke={fg === '#FFFFFF' ? '#D8363A' : '#FFFFFF'} strokeWidth={3.2} strokeLinecap="round" />
         </>
       );
-    case 'suite': {
-      const c = dark ? ['#FFCC1A', '#5B93F5', '#34B872', '#F45B5E'] : ['#141414', '#2F6FE4', '#1D8A4C', '#E5383B'];
+    case 'slides':
       return (
         <>
-          {[38.5, 45.8, 53.1, 60.4].map((y, i) => (
-            <Path key={i} d={`M38 ${y}h${i === 3 ? 15 : 24}`} stroke={c[i]} strokeWidth={4.6} strokeLinecap="round" />
+          <Rect x={35.5} y={37} width={29} height={19.5} rx={3} fill={fg} />
+          <Path d="M47 42.2v9.2l7.6-4.6z" fill={fg === '#FFFFFF' ? '#E36C10' : '#FFFFFF'} />
+          <Path d="M50 56.5v6M43.5 63.5h13" stroke={fg} strokeWidth={4.4} strokeLinecap="round" />
+        </>
+      );
+    case 'suite': {
+      const c = dark ? ['#FFCC1A', '#5B93F5', '#34B872', '#F7913F', '#F45B5E'] : ['#141414', '#2F6FE4', '#1D8A4C', '#EE7A1B', '#E5383B'];
+      return (
+        <>
+          {[37.5, 43.25, 49, 54.75, 60.5].map((y, i) => (
+            <Path key={i} d={`M38 ${y}h${i === 4 ? 15 : 24}`} stroke={c[i]} strokeWidth={3.8} strokeLinecap="round" />
           ))}
         </>
       );
@@ -57,6 +66,7 @@ const INVERSE: Record<BrandKey, { bg: [string, string]; fg: string }> = {
   scan: { bg: ['#232323', '#0E0E0E'], fg: '#FFCC1A' },
   text: { bg: ['#FFFFFF', '#EEF3FF'], fg: '#2459D1' },
   sheets: { bg: ['#FFFFFF', '#E7F5EC'], fg: '#157240' },
+  slides: { bg: ['#FFFFFF', '#FFF1E5'], fg: '#D9600B' },
   pdf: { bg: ['#FFFFFF', '#FDECEC'], fg: '#C9252B' },
 };
 

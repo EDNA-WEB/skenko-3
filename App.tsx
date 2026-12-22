@@ -39,6 +39,8 @@ import PdfHome, { openPdfFlow } from './src/screens/PdfHome';
 import PdfEditor from './src/screens/PdfEditor';
 import Scanner from './src/screens/Scanner';
 import SheetsHome, { importSheet, newSheetFile } from './src/screens/SheetsHome';
+import SlidesHome, { importSlides, newSlidesFile } from './src/screens/SlidesHome';
+import { usePresenting } from './src/presenting';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 installI18n();
@@ -103,7 +105,10 @@ function Root() {
   const progress = useRef(new Animated.Value(0)).current;
   const fade = useRef(new Animated.Value(1)).current;
   const navState = useNav();
-  const insets = useSafeAreaInsets();
+  const insets0 = useSafeAreaInsets();
+  const presenting = usePresenting();
+  // pri prezentovaní ide editor cez celú obrazovku
+  const insets = presenting ? { top: 0, bottom: 0, left: 0, right: 0 } : insets0;
   const [showOnb, setShowOnb] = useState(!UI.onboarded);
 
   useEffect(() => {
@@ -147,6 +152,7 @@ function Root() {
   else if (top.name === 'idPhoto') screen = <IdPhoto />;
   else if (top.name === 'pdfEditor') screen = <PdfEditor key={top.id} id={top.id} tool={top.tool} />;
   else if (top.name === 'sheetEditor') screen = <TextEditor key={top.id} id={top.id} kind="sheets" then={top.then} />;
+  else if (top.name === 'slidesEditor') screen = <TextEditor key={top.id} id={top.id} kind="slides" />;
   else if (navState.tab === 'files') screen = <Files />;
   else if (navState.tab === 'search') screen = <Files search />;
   else if (navState.tab === 'scan') screen = <ScanHub />;
@@ -155,12 +161,13 @@ function Root() {
   else if (mod === 'scan') screen = <ScanHome />;
   else if (mod === 'text') screen = <TextHome />;
   else if (mod === 'sheets') screen = <SheetsHome />;
+  else if (mod === 'slides') screen = <SlidesHome />;
   else if (mod === 'pdf') screen = <PdfHome />;
   else screen = <Home />;
 
   const showTabs = top.name === 'tabs';
-  const fullBleed = top.name === 'textEditor' || top.name === 'sheetEditor' || top.name === 'pdfEditor' || top.name === 'scanner';
-  const topColor = top.name === 'textEditor' ? '#3F7BEE' : top.name === 'sheetEditor' ? '#239A5A' : top.name === 'scanner' ? '#101214' : null;
+  const fullBleed = top.name === 'textEditor' || top.name === 'sheetEditor' || top.name === 'slidesEditor' || top.name === 'pdfEditor' || top.name === 'scanner';
+  const topColor = top.name === 'textEditor' ? '#3F7BEE' : top.name === 'sheetEditor' ? '#239A5A' : top.name === 'slidesEditor' ? (presenting ? '#000000' : '#F2862A') : top.name === 'scanner' ? '#101214' : null;
 
   const actions: CreateAction[] = (() => {
     const scan: CreateAction = { key: 'scan', m: 'scan', label: 'Skenovať dokument', sub: 'kamera nájde okraje papiera sama', icon: createIcons.scan(), onPress: () => { nav.module('scan'); scanNew(); } };
@@ -170,16 +177,19 @@ function Root() {
     const sign: CreateAction = { key: 'sign', m: 'pdf', label: 'Podpísať PDF', sub: 'podpis prstom priamo do PDF', icon: createIcons.sign(), onPress: () => { nav.module('pdf'); openPdfFlow('sign'); } };
     const sheet: CreateAction = { key: 'sheet', m: 'sheets', label: 'Nová tabuľka', sub: 'vzorce, grafy, formátovanie ako v Exceli', icon: createIcons.sheet(), onPress: () => { nav.module('sheets'); newSheetFile(); } };
     const xlsx: CreateAction = { key: 'xlsx', m: 'sheets', label: 'Otvoriť tabuľku Excel', sub: '.xlsx alebo .csv z telefónu', icon: createIcons.import(), onPress: () => { nav.module('sheets'); importSheet(); } };
+    const slides: CreateAction = { key: 'slides', m: 'slides', label: 'Nová prezentácia', sub: 'snímky, motívy a prezentovanie ako v PowerPointe', icon: createIcons.slides(), onPress: () => { nav.module('slides'); newSlidesFile(); } };
+    const pptx: CreateAction = { key: 'pptx', m: 'slides', label: 'Otvoriť PowerPoint', sub: '.pptx z telefónu', icon: createIcons.import(), onPress: () => { nav.module('slides'); importSlides(); } };
+    if (mod === 'slides') return [slides, pptx, scan];
     if (mod === 'text') return [text, docx, scan];
     if (mod === 'sheets') return [sheet, xlsx, text, scan];
     if (mod === 'scan') return [scan, text];
     if (mod === 'pdf') return [pdf, sign, scan];
-    return [scan, text, sheet, pdf, docx, xlsx];
+    return [scan, text, sheet, slides, pdf, docx, xlsx, pptx];
   })();
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <StatusBar style={topColor || isDark || showOnb ? 'light' : 'dark'} />
+      <StatusBar style={topColor || isDark || showOnb ? 'light' : 'dark'} hidden={presenting} />
       {topColor && <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: topColor, zIndex: 2 }} />}
       <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: showTabs || fullBleed ? (fullBleed ? insets.bottom : 0) : insets.bottom, backgroundColor: C.bg }}>
         {screen}
