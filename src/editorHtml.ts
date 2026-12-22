@@ -16,5 +16,5 @@ export async function editorHtml(kind: keyof typeof EDITORS): Promise<string> {
 
 /** Pripraví editory vopred, aby sa otvárali okamžite. */
 export function preloadEditors() {
-  (['text', 'sheets', 'pdf'] as const).forEach((k) => editorHtml(k).catch(() => {}));
+  (['text', 'sheets', 'pdf', 'scan'] as const).forEach((k) => editorHtml(k).catch(() => {}));
 }

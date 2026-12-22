@@ -32,6 +32,8 @@ async function writePdf(id: string, pdf: PDFDocument) {
 async function normalizeImage(uri: string): Promise<{ uri: string; w: number; h: number; tmp: boolean }> {
   const ctx = ImageManipulator.manipulate(uri);
   const first = await ctx.renderAsync();
+  // strany zo skenera SKENKO sú už hotové JPEG – nekomprimovať znova (žiadna strata kvality)
+  if (uri.includes('/skenko-sken/') && /\.jpe?g$/i.test(uri)) return { uri, w: first.width, h: first.height, tmp: true };
   let img = first;
   const max = Math.max(first.width, first.height);
   if (max > 2600) {

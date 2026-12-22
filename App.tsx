@@ -30,6 +30,7 @@ import TextHome, { importDocx, newTextDoc } from './src/screens/TextHome';
 import TextEditor from './src/screens/TextEditor';
 import PdfHome, { openPdfFlow } from './src/screens/PdfHome';
 import PdfEditor from './src/screens/PdfEditor';
+import Scanner from './src/screens/Scanner';
 import SheetsHome, { importSheet, newSheetFile } from './src/screens/SheetsHome';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -132,6 +133,7 @@ function Root() {
   else if (top.name === 'scanDocs') screen = <Docs />;
   else if (top.name === 'scanTools') screen = <Tools />;
   else if (top.name === 'textEditor') screen = <TextEditor key={top.id} id={top.id} />;
+  else if (top.name === 'scanner') screen = <Scanner />;
   else if (top.name === 'pdfEditor') screen = <PdfEditor key={top.id} id={top.id} tool={top.tool} />;
   else if (top.name === 'sheetEditor') screen = <TextEditor key={top.id} id={top.id} kind="sheets" />;
   else if (navState.tab === 'files') screen = <Files />;
@@ -144,8 +146,8 @@ function Root() {
   else screen = <Hub />;
 
   const showTabs = top.name === 'tabs';
-  const fullBleed = top.name === 'textEditor' || top.name === 'sheetEditor' || top.name === 'pdfEditor';
-  const topColor = top.name === 'textEditor' ? '#3F7BEE' : top.name === 'sheetEditor' ? '#239A5A' : null;
+  const fullBleed = top.name === 'textEditor' || top.name === 'sheetEditor' || top.name === 'pdfEditor' || top.name === 'scanner';
+  const topColor = top.name === 'textEditor' ? '#3F7BEE' : top.name === 'sheetEditor' ? '#239A5A' : top.name === 'scanner' ? '#101214' : null;
 
   const actions: CreateAction[] = (() => {
     const scan: CreateAction = { key: 'scan', m: 'scan', label: 'Skenovať dokument', sub: 'kamera nájde okraje papiera sama', icon: createIcons.scan(), onPress: () => { nav.module('scan'); scanNew(); } };

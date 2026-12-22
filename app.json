@@ -89,6 +89,13 @@
           "cameraPermission": "SKENKO potrebuje fotoaparát na vloženie fotky do dokumentu.",
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "SKENKO používa fotoaparát na skenovanie dokumentov.",
+          "recordAudioAndroid": false
+        }
       ]
     ]
   }

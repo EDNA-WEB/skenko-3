@@ -5,9 +5,6 @@ export type OcrResult = { text: string; width: number; height: number; blocks: {
 
 const Native = requireNativeModule('SkenkoNative');
 
-export function scan(pageLimit = 0, allowGallery = true): Promise<{ status: 'success' | 'cancel'; images: string[] }> {
-  return Native.scan(pageLimit, allowGallery);
-}
 export function recognize(uri: string): Promise<OcrResult> {
   return Native.recognize(uri);
 }
@@ -15,6 +12,6 @@ export function isAvailable(): Promise<boolean> {
   return Native.isAvailable();
 }
 /** Stiahne model na rozpoznávanie textu cez Služby Google Play vopred (raz, na pozadí). */
-export function prefetchOcr(): Promise<boolean> {
-  return Native.prefetchOcr();
+export async function prefetchOcr(): Promise<boolean> {
+  return Native?.prefetchOcr ? Native.prefetchOcr() : false;
 }

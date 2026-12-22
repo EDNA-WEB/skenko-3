@@ -1,0 +1,441 @@
+// Spracovanie skenov priamo v telefóne – bez Google, bez internetu.
+// Hľadanie okrajov papiera, narovnanie (perspektíva) a filtre.
+
+export type Pt = { x: number; y: number };
+export type Quad = [Pt, Pt, Pt, Pt]; // ľavý horný, pravý horný, pravý dolný, ľavý dolný (0..1)
+export type Filter = 'orig' | 'auto' | 'gray' | 'bw';
+
+export function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => res(im);
+    im.onerror = () => rej(new Error('Obrázok sa nepodarilo načítať'));
+    im.src = src;
+  });
+}
+
+function grayOf(img: HTMLImageElement, maxSide: number) {
+  const k = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.max(8, Math.round(img.naturalWidth * k));
+  const h = Math.max(8, Math.round(img.naturalHeight * k));
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.drawImage(img, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data;
+  const gray = new Float32Array(w * h);
+  for (let i = 0, j = 0; i < gray.length; i++, j += 4) gray[i] = 0.299 * d[j] + 0.587 * d[j + 1] + 0.114 * d[j + 2];
+  return { gray, w, h };
+}
+
+function blur(src: Float32Array, w: number, h: number, r: number) {
+  const tmp = new Float32Array(src.length);
+  const out = new Float32Array(src.length);
+  const n = 2 * r + 1;
+  for (let y = 0; y < h; y++) {
+    let acc = 0;
+    for (let x = -r; x <= r; x++) acc += src[y * w + Math.min(w - 1, Math.max(0, x))];
+    for (let x = 0; x < w; x++) {
+      tmp[y * w + x] = acc / n;
+      acc += src[y * w + Math.min(w - 1, x + r + 1)] - src[y * w + Math.max(0, x - r)];
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    let acc = 0;
+    for (let y = -r; y <= r; y++) acc += tmp[Math.min(h - 1, Math.max(0, y)) * w + x];
+    for (let y = 0; y < h; y++) {
+      out[y * w + x] = acc / n;
+      acc += tmp[Math.min(h - 1, y + r + 1) * w + x] - tmp[Math.max(0, y - r) * w + x];
+    }
+  }
+  return out;
+}
+
+function otsu(a: Float32Array) {
+  const hist = new Array(256).fill(0);
+  for (const v of a) hist[Math.max(0, Math.min(255, v | 0))]++;
+  const total = a.length;
+  let sum = 0;
+  for (let i = 0; i < 256; i++) sum += i * hist[i];
+  let sumB = 0,
+    wB = 0,
+    best = 0,
+    th = 128;
+  for (let i = 0; i < 256; i++) {
+    wB += hist[i];
+    if (!wB) continue;
+    const wF = total - wB;
+    if (!wF) break;
+    sumB += i * hist[i];
+    const mB = sumB / wB;
+    const mF = (sum - sumB) / wF;
+    const v = wB * wF * (mB - mF) * (mB - mF);
+    if (v > best) {
+      best = v;
+      th = i;
+    }
+  }
+  return th;
+}
+
+/** Najväčšia súvislá oblasť v maske (1 = patrí). Vráti body oblasti. */
+function largestComponent(mask: Uint8Array, w: number, h: number) {
+  const lab = new Int32Array(w * h);
+  let bestPts: number[] = [];
+  let id = 0;
+  const stack: number[] = [];
+  for (let i = 0; i < mask.length; i++) {
+    if (!mask[i] || lab[i]) continue;
+    id++;
+    const pts: number[] = [];
+    stack.push(i);
+    lab[i] = id;
+    while (stack.length) {
+      const p = stack.pop()!;
+      pts.push(p);
+      const x = p % w,
+        y = (p / w) | 0;
+      if (x > 0 && mask[p - 1] && !lab[p - 1]) (lab[p - 1] = id), stack.push(p - 1);
+      if (x < w - 1 && mask[p + 1] && !lab[p + 1]) (lab[p + 1] = id), stack.push(p + 1);
+      if (y > 0 && mask[p - w] && !lab[p - w]) (lab[p - w] = id), stack.push(p - w);
+      if (y < h - 1 && mask[p + w] && !lab[p + w]) (lab[p + w] = id), stack.push(p + w);
+    }
+    if (pts.length > bestPts.length) bestPts = pts;
+  }
+  return bestPts;
+}
+
+/** Zo bodov oblasti vyberie 4 rohy (extrémy x+y a x−y) a skontroluje, či dávajú zmysel. */
+function quadFrom(pts: number[], w: number, h: number): Quad | null {
+  if (pts.length < w * h * 0.12) return null;
+  let tl = { s: Infinity, p: 0 },
+    br = { s: -Infinity, p: 0 },
+    tr = { s: -Infinity, p: 0 },
+    bl = { s: Infinity, p: 0 };
+  for (const p of pts) {
+    const x = p % w,
+      y = (p / w) | 0;
+    const s = x + y,
+      d = x - y;
+    if (s < tl.s) tl = { s, p };
+    if (s > br.s) br = { s, p };
+    if (d > tr.s) tr = { s: d, p };
+    if (d < bl.s) bl = { s: d, p };
+  }
+  const P = (p: number): Pt => ({ x: (p % w) / (w - 1), y: ((p / w) | 0) / (h - 1) });
+  const raw: Quad = [P(tl.p), P(tr.p), P(br.p), P(bl.p)];
+  const cx = (raw[0].x + raw[1].x + raw[2].x + raw[3].x) / 4,
+    cy = (raw[0].y + raw[1].y + raw[2].y + raw[3].y) / 4;
+  // jemne dovnútra – aby na okraji neostal pásik stola
+  const q = raw.map((p) => ({ x: p.x + (cx - p.x) * 0.012, y: p.y + (cy - p.y) * 0.012 })) as Quad;
+  const area = polyArea(q);
+  if (area < 0.12 || area > 0.985) return null;
+  return q;
+}
+
+export function polyArea(q: Quad) {
+  let a = 0;
+  for (let i = 0; i < 4; i++) {
+    const p = q[i],
+      n = q[(i + 1) % 4];
+    a += p.x * n.y - n.x * p.y;
+  }
+  return Math.abs(a) / 2;
+}
+
+/** Nájde okraje dokumentu na fotke. Keď si nie je istý, vráti rám s malým okrajom. */
+export function detect(img: HTMLImageElement): { quad: Quad; found: boolean } {
+  const { gray, w, h } = grayOf(img, 360);
+  const g = blur(gray, w, h, 2);
+  // 1) hrany (Sobel) – papier na podobne svetlom stole
+  const mag = new Float32Array(w * h);
+  let mmax = 1;
+  for (let y = 1; y < h - 1; y++)
+    for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      const gx = g[i - w + 1] + 2 * g[i + 1] + g[i + w + 1] - g[i - w - 1] - 2 * g[i - 1] - g[i + w - 1];
+      const gy = g[i + w - 1] + 2 * g[i + w] + g[i + w + 1] - g[i - w - 1] - 2 * g[i - w] - g[i - w + 1];
+      const m = Math.hypot(gx, gy);
+      mag[i] = m;
+      if (m > mmax) mmax = m;
+    }
+  const et = otsu(mag.map((v) => (v / mmax) * 255)) * (mmax / 255);
+  const edge = new Uint8Array(w * h);
+  for (let i = 0; i < edge.length; i++) edge[i] = mag[i] > Math.max(et, mmax * 0.12) ? 1 : 0;
+  // zhrubnutie hrán, aby boli súvislé
+  const thick = new Uint8Array(w * h);
+  for (let y = 1; y < h - 1; y++)
+    for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      if (edge[i] || edge[i - 1] || edge[i + 1] || edge[i - w] || edge[i + w]) thick[i] = 1;
+    }
+  // zaplav pozadie od okrajov fotky – čo sa nezaplaví, je vnútri uzavretého okraja (papier)
+  const outside = new Uint8Array(w * h);
+  const st: number[] = [];
+  const push = (i: number) => {
+    if (!outside[i] && !thick[i]) {
+      outside[i] = 1;
+      st.push(i);
+    }
+  };
+  for (let x = 0; x < w; x++) push(x), push((h - 1) * w + x);
+  for (let y = 0; y < h; y++) push(y * w), push(y * w + w - 1);
+  while (st.length) {
+    const p = st.pop()!;
+    const x = p % w,
+      y = (p / w) | 0;
+    if (x > 0) push(p - 1);
+    if (x < w - 1) push(p + 1);
+    if (y > 0) push(p - w);
+    if (y < h - 1) push(p + w);
+  }
+  const inside = new Uint8Array(w * h);
+  for (let i = 0; i < inside.length; i++) inside[i] = outside[i] ? 0 : 1;
+  let q = quadFrom(largestComponent(inside, w, h), w, h);
+  // 2) jas – biely papier na tmavšom podklade
+  if (!q) {
+    const th = otsu(g);
+    const bright = new Uint8Array(w * h);
+    for (let i = 0; i < bright.length; i++) bright[i] = g[i] > th ? 1 : 0;
+    q = quadFrom(largestComponent(bright, w, h), w, h);
+  }
+  if (q) return { quad: q, found: true };
+  return {
+    quad: [
+      { x: 0.04, y: 0.04 },
+      { x: 0.96, y: 0.04 },
+      { x: 0.96, y: 0.96 },
+      { x: 0.04, y: 0.96 },
+    ],
+    found: false,
+  };
+}
+
+/** Homografia zo štvorca výstupu do štvoruholníka na fotke. */
+function homography(src: Pt[], dst: Pt[]) {
+  // rieši 8 neznámych: dst -> src
+  const A: number[][] = [];
+  const b: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    const { x, y } = dst[i];
+    const { x: u, y: v } = src[i];
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]);
+    b.push(u);
+    A.push([0, 0, 0, x, y, 1, -v * x, -v * y]);
+    b.push(v);
+  }
+  // Gaussova eliminácia
+  const n = 8;
+  for (let c = 0; c < n; c++) {
+    let piv = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[piv][c])) piv = r;
+    [A[c], A[piv]] = [A[piv], A[c]];
+    [b[c], b[piv]] = [b[piv], b[c]];
+    for (let r = 0; r < n; r++) {
+      if (r === c) continue;
+      const f = A[r][c] / A[c][c];
+      for (let k = c; k < n; k++) A[r][k] -= f * A[c][k];
+      b[r] -= f * b[c];
+    }
+  }
+  const h = b.map((v, i) => v / A[i][i]);
+  return [h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], 1];
+}
+
+const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
+
+/** Narovná dokument podľa rohov a použije filter. Vráti plátno s výsledkom. */
+export function warp(img: HTMLImageElement, quad: Quad, rot: number, filter: Filter, maxSide = 2400): HTMLCanvasElement {
+  const W0 = img.naturalWidth,
+    H0 = img.naturalHeight;
+  const q = quad.map((p) => ({ x: p.x * W0, y: p.y * H0 })) as Quad;
+  let ow = Math.max(dist(q[0], q[1]), dist(q[3], q[2]));
+  let oh = Math.max(dist(q[0], q[3]), dist(q[1], q[2]));
+  const k = Math.min(1, maxSide / Math.max(ow, oh));
+  ow = Math.max(16, Math.round(ow * k));
+  oh = Math.max(16, Math.round(oh * k));
+  const sc = document.createElement('canvas');
+  sc.width = W0;
+  sc.height = H0;
+  const sg = sc.getContext('2d', { willReadFrequently: true })!;
+  sg.drawImage(img, 0, 0);
+  const sd = sg.getImageData(0, 0, W0, H0).data;
+  const H = homography(q, [
+    { x: 0, y: 0 },
+    { x: ow, y: 0 },
+    { x: ow, y: oh },
+    { x: 0, y: oh },
+  ]);
+  const out = new ImageData(ow, oh);
+  const od = out.data;
+  for (let y = 0; y < oh; y++) {
+    for (let x = 0; x < ow; x++) {
+      const den = H[6] * x + H[7] * y + 1;
+      let u = (H[0] * x + H[1] * y + H[2]) / den;
+      let v = (H[3] * x + H[4] * y + H[5]) / den;
+      if (u < 0) u = 0;
+      if (v < 0) v = 0;
+      if (u > W0 - 1.001) u = W0 - 1.001;
+      if (v > H0 - 1.001) v = H0 - 1.001;
+      const x0 = u | 0,
+        y0 = v | 0,
+        fx = u - x0,
+        fy = v - y0;
+      const i00 = (y0 * W0 + x0) * 4,
+        i10 = i00 + 4,
+        i01 = i00 + W0 * 4,
+        i11 = i01 + 4;
+      const o = (y * ow + x) * 4;
+      for (let c = 0; c < 3; c++) {
+        const a = sd[i00 + c] + (sd[i10 + c] - sd[i00 + c]) * fx;
+        const bb = sd[i01 + c] + (sd[i11 + c] - sd[i01 + c]) * fx;
+        od[o + c] = a + (bb - a) * fy;
+      }
+      od[o + 3] = 255;
+    }
+  }
+  applyFilter(out, filter);
+  const oc = document.createElement('canvas');
+  oc.width = ow;
+  oc.height = oh;
+  oc.getContext('2d')!.putImageData(out, 0, 0);
+  return rotate(oc, rot);
+}
+
+export function rotate(c: HTMLCanvasElement, rot: number) {
+  const r = ((rot % 360) + 360) % 360;
+  if (!r) return c;
+  const o = document.createElement('canvas');
+  o.width = r === 180 ? c.width : c.height;
+  o.height = r === 180 ? c.height : c.width;
+  const g = o.getContext('2d')!;
+  g.translate(o.width / 2, o.height / 2);
+  g.rotate((r * Math.PI) / 180);
+  g.drawImage(c, -c.width / 2, -c.height / 2);
+  return o;
+}
+
+function percentile(hist: number[], total: number, p: number) {
+  let acc = 0;
+  for (let i = 0; i < 256; i++) {
+    acc += hist[i];
+    if (acc >= total * p) return i;
+  }
+  return 255;
+}
+
+/** Vyrovná nerovnomerné osvetlenie (tieň od ruky/telefónu) – papier bude všade rovnako biely. */
+function flattenLight(im: ImageData) {
+  const w = im.width,
+    h = im.height,
+    d = im.data;
+  const B = 24;
+  const gw = Math.ceil(w / B),
+    gh = Math.ceil(h / B);
+  const grid = new Float32Array(gw * gh);
+  // pre každý blok: jas papiera ≈ 90. percentil (text je tmavý, papier svetlý)
+  const hist = new Uint32Array(64);
+  for (let gy = 0; gy < gh; gy++)
+    for (let gx = 0; gx < gw; gx++) {
+      hist.fill(0);
+      let cnt = 0;
+      for (let y = gy * B; y < Math.min(h, gy * B + B); y += 2)
+        for (let x = gx * B; x < Math.min(w, gx * B + B); x += 2) {
+          const j = (y * w + x) * 4;
+          hist[((0.299 * d[j] + 0.587 * d[j + 1] + 0.114 * d[j + 2]) / 4) | 0]++;
+          cnt++;
+        }
+      let acc = 0,
+        v = 63;
+      for (let i = 63; i >= 0; i--) {
+        acc += hist[i];
+        if (acc >= cnt * 0.12) {
+          v = i;
+          break;
+        }
+      }
+      grid[gy * gw + gx] = v * 4 + 2;
+    }
+  // vyhladenie mriežky (bloky s veľa textom nesmú stmaviť okolie)
+  const sm = blur(grid, gw, gh, 2);
+  const glob = Math.max(...Array.from(sm));
+  for (let y = 0; y < h; y++) {
+    const fy = Math.min(gh - 1.001, Math.max(0, y / B - 0.5));
+    const y0 = fy | 0,
+      ty = fy - y0;
+    for (let x = 0; x < w; x++) {
+      const fx = Math.min(gw - 1.001, Math.max(0, x / B - 0.5));
+      const x0 = fx | 0,
+        tx = fx - x0;
+      const a = sm[y0 * gw + x0] + (sm[y0 * gw + x0 + 1] - sm[y0 * gw + x0]) * tx;
+      const b = sm[(y0 + 1) * gw + x0] + (sm[(y0 + 1) * gw + x0 + 1] - sm[(y0 + 1) * gw + x0]) * tx;
+      const bg = Math.max(40, a + (b - a) * ty);
+      const k = Math.min(3, glob / bg);
+      const j = (y * w + x) * 4;
+      d[j] = Math.min(255, d[j] * k);
+      d[j + 1] = Math.min(255, d[j + 1] * k);
+      d[j + 2] = Math.min(255, d[j + 2] * k);
+    }
+  }
+}
+
+export function applyFilter(im: ImageData, f: Filter) {
+  const d = im.data;
+  const n = im.width * im.height;
+  if (f === 'orig') return;
+  flattenLight(im);
+  if (f === 'auto') {
+    // vyváženie bielej a kontrast – papier biely, text sýty, farby ostanú
+    for (let c = 0; c < 3; c++) {
+      const hist = new Array(256).fill(0);
+      for (let i = c; i < d.length; i += 4) hist[d[i]]++;
+      const lo = percentile(hist, n, 0.01);
+      const hi = Math.max(lo + 30, percentile(hist, n, 0.94));
+      const s = 255 / (hi - lo);
+      for (let i = c; i < d.length; i += 4) d[i] = Math.max(0, Math.min(255, (d[i] - lo) * s));
+    }
+    return;
+  }
+  const gray = new Float32Array(n);
+  for (let i = 0, j = 0; i < n; i++, j += 4) gray[i] = 0.299 * d[j] + 0.587 * d[j + 1] + 0.114 * d[j + 2];
+  if (f === 'gray') {
+    const hist = new Array(256).fill(0);
+    for (const v of gray) hist[v | 0]++;
+    const lo = percentile(hist, n, 0.01),
+      hi = Math.max(lo + 30, percentile(hist, n, 0.95));
+    for (let i = 0, j = 0; i < n; i++, j += 4) {
+      const v = Math.max(0, Math.min(255, ((gray[i] - lo) * 255) / (hi - lo)));
+      d[j] = d[j + 1] = d[j + 2] = v;
+    }
+    return;
+  }
+  // 'bw' – dokument: adaptívny prah (ostrý čierny text na bielom), jemné hrany
+  const w = im.width,
+    h = im.height;
+  const r = Math.max(8, Math.round(Math.min(w, h) / 40));
+  const ii = new Float64Array((w + 1) * (h + 1));
+  for (let y = 0; y < h; y++) {
+    let row = 0;
+    for (let x = 0; x < w; x++) {
+      row += gray[y * w + x];
+      ii[(y + 1) * (w + 1) + x + 1] = ii[y * (w + 1) + x + 1] + row;
+    }
+  }
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - r),
+      y1 = Math.min(h, y + r + 1);
+    for (let x = 0; x < w; x++) {
+      const x0 = Math.max(0, x - r),
+        x1 = Math.min(w, x + r + 1);
+      const s = ii[y1 * (w + 1) + x1] - ii[y0 * (w + 1) + x1] - ii[y1 * (w + 1) + x0] + ii[y0 * (w + 1) + x0];
+      const mean = s / ((x1 - x0) * (y1 - y0));
+      const v = gray[y * w + x];
+      // plynulý prechod okolo prahu = hladké písmo bez zubov
+      const t = (v - (mean - 12)) / 14;
+      const o = t <= 0 ? 0 : t >= 1 ? 255 : t * 255;
+      const j = (y * w + x) * 4;
+      d[j] = d[j + 1] = d[j + 2] = o;
+    }
+  }
+}

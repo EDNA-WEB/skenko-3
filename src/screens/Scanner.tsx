@@ -1,0 +1,302 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Animated, BackHandler, Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import { WebView as RNWebView } from 'react-native-webview';
+const WebView: any = RNWebView;
+import * as ImagePicker from 'expo-image-picker';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { File, Directory, Paths } from 'expo-file-system';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Check, Flashlight, FlashlightOff, Images, X } from 'lucide-react-native';
+import Svg, { Path } from 'react-native-svg';
+import { F } from '../theme';
+import { T } from '../components/ui';
+import { editorHtml } from '../editorHtml';
+import { finishScan } from '../scanSession';
+import { nav } from '../nav';
+
+const Y = '#FFCC1A';
+
+/** Rohy rámu ako v logu SKENKO (A4 na výšku). */
+function corners(w: number, h: number) {
+  const L = 42, r = 16, i = 3;
+  const a = w - i, b = h - i;
+  return [
+    `M${i} ${i + L}V${i + r}A${r} ${r} 0 0 1 ${i + r} ${i}H${i + L}`,
+    `M${a - L} ${i}H${a - r}A${r} ${r} 0 0 1 ${a} ${i + r}V${i + L}`,
+    `M${a} ${b - L}V${b - r}A${r} ${r} 0 0 1 ${a - r} ${b}H${a - L}`,
+    `M${i + L} ${b}H${i + r}A${r} ${r} 0 0 1 ${i} ${b - r}V${b - L}`,
+  ].join('');
+}
+const DARK = '#101214';
+
+/** Pripraví fotku na spracovanie: správne otočená, max. 2600 px, JPEG ako data URL. */
+async function prep(uri: string) {
+  const first = await ImageManipulator.manipulate(uri).renderAsync();
+  const max = Math.max(first.width, first.height);
+  const ctx = ImageManipulator.manipulate(uri);
+  if (max > 2600) ctx.resize(first.width >= first.height ? { width: 2600 } : { height: 2600 });
+  const img = await ctx.renderAsync();
+  const out = await img.saveAsync({ format: SaveFormat.JPEG, compress: 0.9, base64: true });
+  return { src: `data:image/jpeg;base64,${out.base64}`, uri: out.uri };
+}
+
+export default function Scanner() {
+  const insets = useSafeAreaInsets();
+  const win = useWindowDimensions();
+  const fw = Math.round(Math.min(win.width * 0.84, (win.height * 0.58) / 1.414));
+  const fh = Math.round(fw * 1.414);
+  const [perm, requestPerm] = useCameraPermissions();
+  const cam = useRef<CameraView>(null);
+  const web = useRef<any>(null);
+  const [html, setHtml] = useState<string | null>(null);
+  const [mode, setMode] = useState<'camera' | 'review'>('camera');
+  const [count, setCount] = useState(0);
+  const [lastThumb, setLastThumb] = useState<string | null>(null);
+  const [torch, setTorch] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const flash = useRef(new Animated.Value(0)).current;
+  const webReady = useRef(false);
+  const queue = useRef<{ id: string; src: string }[]>([]);
+  const out = useRef<string[]>([]);
+  const done = useRef(false);
+
+  useEffect(() => {
+    editorHtml('scan')
+      .then(setHtml)
+      .catch((e) => Alert.alert('Skener', String(e?.message ?? e)));
+    return () => {
+      if (!done.current) finishScan(null);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (perm && !perm.granted && perm.canAskAgain) requestPerm();
+  }, [perm]);
+
+  const send = (m: any) => web.current?.injectJavaScript(`window.__skenko && window.__skenko(${JSON.stringify(m)}); true;`);
+
+  function addPages(p: { id: string; src: string }[]) {
+    if (webReady.current) send({ type: 'add', pages: p });
+    else queue.current.push(...p);
+  }
+
+  function close(result: string[] | null) {
+    done.current = true;
+    finishScan(result);
+    nav.back();
+  }
+
+  function askCancel() {
+    if (count === 0) return close(null);
+    Alert.alert('Zahodiť sken?', `Naskenované strany (${count}) sa neuložia.`, [
+      { text: 'Pokračovať' },
+      { text: 'Zahodiť', style: 'destructive', onPress: () => close(null) },
+    ]);
+  }
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (saving) return true;
+      if (mode === 'review') {
+        setMode('camera');
+        return true;
+      }
+      if (count > 0) {
+        setMode('review');
+        return true;
+      }
+      close(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [mode, count, saving]);
+
+  async function shoot() {
+    if (!cam.current || busy || !ready) return;
+    setBusy(true);
+    Animated.sequence([Animated.timing(flash, { toValue: 1, duration: 60, useNativeDriver: true }), Animated.timing(flash, { toValue: 0, duration: 220, useNativeDriver: true })]).start();
+    try {
+      const pic = await cam.current.takePictureAsync({ quality: 0.92, shutterSound: false });
+      if (!pic?.uri) throw new Error('Fotka sa nepodarila');
+      const p = await prep(pic.uri);
+      try {
+        new File(pic.uri).delete();
+      } catch {}
+      setLastThumb(p.uri);
+      setCount((c) => c + 1);
+      addPages([{ id: String(Date.now()), src: p.src }]);
+    } catch (e: any) {
+      Alert.alert('Fotoaparát', String(e?.message ?? e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function gallery() {
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, quality: 1, orderedSelection: true });
+    if (r.canceled || !r.assets.length) return;
+    setBusy(true);
+    try {
+      const list: { id: string; src: string }[] = [];
+      for (const a of r.assets) {
+        const p = await prep(a.uri);
+        list.push({ id: `${Date.now()}-${list.length}`, src: p.src });
+        setLastThumb(p.uri);
+      }
+      setCount((c) => c + list.length);
+      addPages(list);
+      setMode('review');
+    } catch (e: any) {
+      Alert.alert('Galéria', String(e?.message ?? e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function onMessage(e: any) {
+    let m: any;
+    try {
+      m = JSON.parse(e.nativeEvent.data);
+    } catch {
+      return;
+    }
+    if (m.type === 'ready') {
+      webReady.current = true;
+      if (queue.current.length) send({ type: 'add', pages: queue.current.splice(0) });
+    } else if (m.type === 'addMore') setMode('camera');
+    else if (m.type === 'empty') {
+      setCount(0);
+      setLastThumb(null);
+      setMode('camera');
+    } else if (m.type === 'cancel') askCancel();
+    else if (m.type === 'page') {
+      setSaving(true);
+      if (m.i === 0) out.current = [];
+      const dir = new Directory(Paths.cache, 'skenko-sken');
+      if (!dir.exists) dir.create();
+      const f = new File(dir, `strana-${Date.now()}-${m.i}.jpg`);
+      f.create();
+      f.write(m.b64, { encoding: 'base64' });
+      out.current[m.i] = f.uri;
+    } else if (m.type === 'done') {
+      close(out.current.filter(Boolean));
+    } else if (m.type === 'error') {
+      setSaving(false);
+      Alert.alert('Skener', String(m.message ?? 'Niečo sa pokazilo.'));
+    }
+  }
+
+  const camOk = perm?.granted;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: DARK }}>
+      {/* fotoaparát */}
+      {mode === 'camera' && (
+        <View style={{ flex: 1 }}>
+          {camOk ? (
+            <CameraView ref={cam} style={StyleSheet.absoluteFill} facing="back" enableTorch={torch} autofocus="on" onCameraReady={() => setReady(true)} animateShutter={false} />
+          ) : (
+            <View style={st.perm}>
+              <T style={{ color: '#fff', fontFamily: F.xb, fontSize: 20, textAlign: 'center' }}>SKENKO potrebuje fotoaparát</T>
+              <T style={{ color: 'rgba(255,255,255,.7)', textAlign: 'center', marginTop: 8, lineHeight: 20 }}>Fotoaparát sa používa iba na skenovanie dokumentov. Fotky ostávajú len v tvojom telefóne.</T>
+              <Pressable onPress={() => requestPerm()} style={st.permBtn}>
+                <T style={{ fontFamily: F.b, color: '#111' }}>Povoliť fotoaparát</T>
+              </Pressable>
+            </View>
+          )}
+          {/* rám – značka SKENKO */}
+          {camOk && (
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+              <Svg width={fw} height={fh}>
+                <Path d={corners(fw, fh)} stroke={Y} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+              </Svg>
+            </View>
+          )}
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#fff', opacity: flash }]} />
+
+          <View style={[st.top, { paddingTop: insets.top + 6 }]}>
+            <Pressable style={st.round} onPress={askCancel} hitSlop={8}>
+              <X size={24} color="#fff" strokeWidth={2.2} />
+            </Pressable>
+            <View style={st.pill}>
+              <T style={{ color: '#fff', fontFamily: F.b, fontSize: 13.5 }}>{count ? `Strana ${count + 1}` : 'Namier na papier'}</T>
+            </View>
+            <Pressable style={st.round} onPress={() => setTorch((t) => !t)} hitSlop={8}>
+              {torch ? <Flashlight size={22} color={Y} strokeWidth={2.2} /> : <FlashlightOff size={22} color="#fff" strokeWidth={2.2} />}
+            </Pressable>
+          </View>
+
+          <View style={[st.bottom, { paddingBottom: insets.bottom + 18 }]}>
+            <T style={st.tip}>Tip: papier na tmavšom podklade, telefón držať rovno nad ním</T>
+            <View style={st.row}>
+              <Pressable style={st.side} onPress={gallery}>
+                <Images size={26} color="#fff" strokeWidth={1.9} />
+                <T style={st.sideT}>Galéria</T>
+              </Pressable>
+              <Pressable onPress={shoot} disabled={!camOk || busy} style={({ pressed }) => [st.shutter, pressed && { transform: [{ scale: 0.94 }] }]}>
+                <View style={st.shutterIn}>{busy && <ActivityIndicator color="#111" />}</View>
+              </Pressable>
+              <Pressable style={st.side} onPress={() => count && setMode('review')} disabled={!count}>
+                {lastThumb ? (
+                  <View>
+                    <Image source={{ uri: lastThumb }} style={st.thumb} />
+                    <View style={st.badge}>
+                      <T style={{ fontFamily: F.xb, fontSize: 11, color: '#111' }}>{count}</T>
+                    </View>
+                  </View>
+                ) : (
+                  <View style={[st.thumb, { borderStyle: 'dashed' }]} />
+                )}
+                <T style={[st.sideT, !count && { opacity: 0.4 }]}>Hotovo</T>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      )}
+
+      {/* úprava strán – vždy načítaná, aby sa nestratili naskenované strany */}
+      {html && (
+        <View style={mode === 'review' ? { flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom } : st.hidden} pointerEvents={mode === 'review' ? 'auto' : 'none'}>
+          <WebView
+            ref={web}
+            originWhitelist={['*']}
+            source={{ html }}
+            onMessage={onMessage}
+            javaScriptEnabled
+            domStorageEnabled
+            setSupportMultipleWindows={false}
+            overScrollMode="never"
+            textZoom={100}
+            style={{ flex: 1, backgroundColor: DARK }}
+          />
+        </View>
+      )}
+      {saving && (
+        <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,.35)' }]}>
+          <ActivityIndicator color={Y} size="large" />
+        </View>
+      )}
+    </View>
+  );
+}
+
+const st = StyleSheet.create({
+  hidden: { position: 'absolute', width: 1, height: 1, opacity: 0, left: -10 },
+  top: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
+  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,.4)', alignItems: 'center', justifyContent: 'center' },
+  pill: { backgroundColor: 'rgba(0,0,0,.45)', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18 },
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 14, backgroundColor: 'rgba(16,18,20,.55)' },
+  tip: { color: 'rgba(255,255,255,.75)', fontSize: 12.5, textAlign: 'center', marginBottom: 14, paddingHorizontal: 20 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 16 },
+  side: { width: 76, alignItems: 'center', gap: 6 },
+  sideT: { color: '#fff', fontFamily: F.sb, fontSize: 12 },
+  shutter: { width: 82, height: 82, borderRadius: 41, borderWidth: 4, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  shutterIn: { width: 64, height: 64, borderRadius: 32, backgroundColor: Y, alignItems: 'center', justifyContent: 'center' },
+  thumb: { width: 44, height: 56, borderRadius: 8, borderWidth: 2, borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.08)' },
+  badge: { position: 'absolute', top: -8, right: -10, minWidth: 22, height: 22, borderRadius: 11, backgroundColor: Y, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
+  perm: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 30 },
+  permBtn: { marginTop: 22, backgroundColor: Y, paddingHorizontal: 22, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+});

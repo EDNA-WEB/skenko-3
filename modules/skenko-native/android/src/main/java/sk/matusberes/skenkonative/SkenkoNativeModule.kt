@@ -1,7 +1,6 @@
 package sk.matusberes.skenkonative
 
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import com.google.android.gms.common.moduleinstall.ModuleInstall
 import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
@@ -10,13 +9,11 @@ import java.util.concurrent.TimeUnit
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
-import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
-/** Skener dokumentov (Google ML Kit) a rozpoznanie textu – vlastný modul SKENKO. */
+/** Rozpoznanie textu (Google ML Kit cez Služby Google Play) – vlastný modul SKENKO. */
 class SkenkoNativeModule : Module() {
-  private var pending: Promise? = null
   private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
   /** Uistí sa, že model na rozpoznanie textu je v telefóne (stiahne ho cez Služby Google Play, ak treba). */
@@ -46,31 +43,6 @@ class SkenkoNativeModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("SkenkoNative")
-
-    AsyncFunction("scan") { pageLimit: Int, allowGallery: Boolean, promise: Promise ->
-      pending?.resolve(mapOf("status" to "cancel", "images" to emptyList<String>()))
-      pending = promise
-      ScanActivity.callback = { r ->
-        val p = pending
-        pending = null
-        when (r) {
-          is ScanActivity.Result.Ok -> p?.resolve(mapOf("status" to if (r.cancelled) "cancel" else "success", "images" to r.images))
-          is ScanActivity.Result.Error -> p?.reject(r.code, r.message, null)
-        }
-      }
-      try {
-        val activity = appContext.currentActivity
-        val intent = Intent(activity ?: ctx(), ScanActivity::class.java)
-          .putExtra("pageLimit", pageLimit)
-          .putExtra("gallery", allowGallery)
-        if (activity != null) activity.startActivity(intent)
-        else ctx().startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-      } catch (e: Exception) {
-        ScanActivity.callback = null
-        pending = null
-        promise.reject("START_FAILED", e.message ?: "Skener sa nepodarilo spustiť", e)
-      }
-    }
 
     AsyncFunction("isAvailable") {
       try {
