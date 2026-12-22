@@ -1,3 +1,4 @@
+import { setLang } from '../../shared/i18n';
 import './style.css';
 import { I } from './icons';
 import { Filter, Quad, detect, loadImage, warp } from './vision';
@@ -301,6 +302,7 @@ window.addEventListener('resize', () => mode === 'edges' && drawPoly());
 
 // ---------- správy z appky ----------
 (window as any).__skenko = async (m: any) => {
+  if (m.lang) setLang(m.lang, '', { 'Okraje': 'Crop', 'Okraje papiera som nenašiel isto – skontroluj ich cez „Okraje“': 'I could not find the paper edges for sure – check them with “Crop”' });
   if (m.type === 'add') {
     const first = pages.length;
     for (const s of m.pages as { id: string; src: string }[]) pages.push({ id: s.id, src: s.src, rot: 0, filter: defFilter });

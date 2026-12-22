@@ -29,15 +29,18 @@ function kindOf(bytes: Uint8Array, name: string): 'pdf' | 'docx' | 'xlsx' | 'csv
 }
 
 const handled = new Set<string>();
-export async function openIncoming(url: string | null | undefined) {
-  if (!url || handled.has(url)) return;
+export async function openIncoming(url: string | null | undefined, nameHint?: string, force = false) {
+  if (!url || (handled.has(url) && !force)) return;
   if (!url.startsWith('content://') && !url.startsWith('file://')) return;
   handled.add(url);
   await withBusy('Otváram súbor…', async () => {
     const dst = new File(Paths.cache, `prijate-${Date.now()}`);
-    await Legacy.copyAsync({ from: url, to: dst.uri });
+    await Legacy.copyAsync({ from: url, to: dst.uri }).catch(async () => {
+      // SAF súbor – skopírovať cez nové API
+      new File(url).copySync(dst);
+    });
     const bytes = await dst.bytes();
-    const name0 = guessName(url);
+    const name0 = nameHint || guessName(url);
     const kind = kindOf(bytes, name0);
     const base = (name0 || 'Otvorený súbor').replace(/\.(pdf|docx|xlsx|csv)$/i, '');
     if (kind === 'pdf') {

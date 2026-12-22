@@ -1,3 +1,4 @@
+import { LANG, tr } from '../i18n';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, View } from 'react-native';
 import { WebView as RNWebView } from 'react-native-webview';
@@ -19,7 +20,7 @@ import { safeName } from '../pdf';
 import { ActionSheet, SheetItem } from '../components/ui';
 import { C } from '../theme';
 
-export default function TextEditor({ id, kind = 'text' }: { id: string; kind?: 'text' | 'sheets' }) {
+export default function TextEditor({ id, kind = 'text', then }: { id: string; kind?: 'text' | 'sheets'; then?: 'pdf' }) {
   const web = useRef<any>(null);
   const [base, setBase] = useState<string | null>(null);
   const [html, setHtml] = useState<string | null>(null);
@@ -47,8 +48,8 @@ export default function TextEditor({ id, kind = 'text' }: { id: string; kind?: '
     switch (m.type) {
       case 'ready': {
         const c: any = (await readContent(id)) ?? {};
-        if (kind === 'sheets') send({ type: 'load', name: f?.name ?? 'Tabuľka', wb: c.wb, template: c.template, xlsxB64: c.xlsxB64, csv: c.csv });
-        else send({ type: 'load', name: f?.name ?? 'Dokument', doc: c.doc, html: c.html, docxB64: c.docxB64, page: c.page, isNew: !!c.isNew });
+        if (kind === 'sheets') send({ type: 'load', lang: LANG, then, name: f?.name ?? tr('Tabuľka'), wb: c.wb, template: c.template, xlsxB64: c.xlsxB64, csv: c.csv });
+        else send({ type: 'load', lang: LANG, then, name: f?.name ?? tr('Dokument'), doc: c.doc, html: c.html, docxB64: c.docxB64, page: c.page, isNew: !!c.isNew });
         break;
       }
       case 'save':

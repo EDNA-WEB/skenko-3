@@ -1,3 +1,4 @@
+import { LANG } from '../i18n';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Animated, BackHandler, Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -79,7 +80,7 @@ export default function Scanner() {
   const send = (m: any) => web.current?.injectJavaScript(`window.__skenko && window.__skenko(${JSON.stringify(m)}); true;`);
 
   function addPages(p: { id: string; src: string }[]) {
-    if (webReady.current) send({ type: 'add', pages: p });
+    if (webReady.current) send({ type: 'add', lang: LANG, pages: p });
     else queue.current.push(...p);
   }
 
@@ -165,7 +166,7 @@ export default function Scanner() {
     }
     if (m.type === 'ready') {
       webReady.current = true;
-      if (queue.current.length) send({ type: 'add', pages: queue.current.splice(0) });
+      if (queue.current.length) send({ type: 'add', lang: LANG, pages: queue.current.splice(0) });
     } else if (m.type === 'addMore') setMode('camera');
     else if (m.type === 'empty') {
       setCount(0);

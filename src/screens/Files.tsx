@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { ChevronRight, Search, X, FolderOpen } from 'lucide-react-native';
 import { C, F } from '../theme';
+import { tr } from '../i18n';
 import { Empty, T, Thumb } from '../components/ui';
 import { ModLogo } from '../components/modui';
 import { MODULES, ModuleKey } from '../modules';
@@ -72,7 +73,7 @@ export default function Files({ search }: { search?: boolean }) {
       </View>
       <View style={st.search}>
         <Search size={18} color={C.mute} strokeWidth={2} />
-        <TextInput value={q} onChangeText={setQ} autoFocus={search} placeholder="Hľadať slovo alebo názov…" placeholderTextColor={C.mute} style={st.searchIn} />
+        <TextInput value={q} onChangeText={setQ} autoFocus={search} placeholder={tr("Hľadať slovo alebo názov…")} placeholderTextColor={C.mute} style={st.searchIn} />
         {!!q && (
           <Pressable onPress={() => setQ('')} hitSlop={10}>
             <X size={18} color={C.mute} />
@@ -117,7 +118,7 @@ export default function Files({ search }: { search?: boolean }) {
 const st = StyleSheet.create({
   search: { marginHorizontal: 20, marginTop: 12, marginBottom: 12, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
   searchIn: { flex: 1, paddingVertical: 12, fontSize: 14.5, fontFamily: F.r, color: C.ink },
-  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: C.line, backgroundColor: '#fff' },
+  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: C.line, backgroundColor: C.card },
   chipT: { fontFamily: F.sb, fontSize: 13, color: C.ink2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 20, marginBottom: 8, borderWidth: 1, borderColor: C.line, borderRadius: 14, padding: 10 },
 });

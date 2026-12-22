@@ -1,3 +1,4 @@
+import { setLang, tr as trUi } from '../../shared/i18n';
 import './style.css';
 import { Chart, registerables } from 'chart.js';
 import {
@@ -1000,7 +1001,7 @@ function insertBody() {
 function formulasBody() {
   return `<div class="search" style="margin-top:12px">${I('find', 18, 2, '#8a8f98')}<input id="fsearch" placeholder="Hľadať funkciu, napr. „zaokrúhliť“…"></div>
 <div class="sec">Knižnica funkcií · ${ALLF.length}+ najpoužívanejších, spolu viac ako 300</div>
-<div class="cats" id="fcats">${Object.entries(FUNC_CATS).map(([cat, fs]) => `<button class="cat" data-cat="${esc(cat)}"><span class="ic">${cat[0]}</span><span><b>${cat}</b><small>${fs.slice(0, 3).map((f) => f[0]).join(', ')}…</small></span></button>`).join('')}</div>
+<div class="cats" id="fcats">${Object.entries(FUNC_CATS).map(([cat, fs]) => `<button class="cat" data-cat="${esc(cat)}"><span class="ic">${trUi(cat)[0]}</span><span><b>${cat}</b><small>${fs.slice(0, 3).map((f) => f[0]).join(', ')}…</small></span></button>`).join('')}</div>
 <div class="sec">Nástroje</div><div class="vg">${vi('autosum', 'sigma', 'Automatický súčet', 'y')}${vi('recalc', 'redo', 'Prepočítať')}${vi('showFormulas', 'fx', 'Zobraziť vzorec')}</div>`;
 }
 function dataBody() {
@@ -1605,11 +1606,15 @@ window.addEventListener('resize', () => { if (editing) placeEditor(); render(); 
 async function handle(m: any) {
   switch (m.type) {
     case 'load': {
+      setLang(m.lang, '#cells');
       name = m.name ?? name;
       if (m.wb) wb = m.wb;
       else if (m.xlsxB64) { try { wb = await fromXlsx(m.xlsxB64); } catch (e: any) { toast('Súbor sa nepodarilo otvoriť: ' + e.message); wb = { sheets: [newSheet('Hárok1')], active: 0 }; } }
       else if (m.csv) wb = csvToWb(m.csv);
-      else wb = template(m.template ?? 'blank');
+      else {
+        wb = template(m.template ?? 'blank');
+        if (m.lang === 'en') localizeTemplate(wb);
+      }
       for (const s of wb.sheets) Object.assign(s, { ...newSheet(s.name), ...s });
       calc = new Calc(wb);
       loaded = true;
@@ -1621,9 +1626,20 @@ async function handle(m: any) {
       updateBar();
       updateUndo();
       save();
+      if (m.then === 'pdf') setTimeout(() => doExport('pdf'), 700);
       break;
     }
     case 'saveNow': save(); break;
+  }
+}
+/** Šablóna novej tabuľky v angličtine – preloží texty buniek a názvy hárkov (vzorce nechá). */
+function localizeTemplate(w: Workbook) {
+  for (const s of w.sheets) {
+    s.name = trUi(s.name);
+    for (const k in s.cells) {
+      const c = s.cells[k];
+      if (c && typeof c.v === 'string' && c.v && !c.v.startsWith('=')) c.v = trUi(c.v);
+    }
   }
 }
 function csvToWb(text: string): Workbook {

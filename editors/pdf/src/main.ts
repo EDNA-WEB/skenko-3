@@ -1,3 +1,4 @@
+import { setLang } from '../../shared/i18n';
 import './style.css';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerSrc from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?raw';
@@ -1240,6 +1241,7 @@ async function saveThen(then: string) {
 // ---------- správy z appky ----------
 (window as any).__skenko = async (m: any) => {
   if (m.type === 'load') {
+    setLang(m.lang, '#pages');
     name = m.name || name;
     fontBase = m.fontBase || './';
     $('tName').textContent = name;

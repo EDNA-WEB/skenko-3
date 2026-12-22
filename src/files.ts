@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 // Súbory modulov SKENKO Text a SKENKO Sheets (skeny majú vlastný store.ts)
 import { Directory, File, Paths } from 'expo-file-system';
 import { useSyncExternalStore } from 'react';
@@ -135,7 +136,7 @@ export function deleteAllOffice() {
 }
 
 export function nextName(kind: OfficeKind) {
-  const base = kind === 'text' ? 'Dokument' : 'Tabuľka';
+  const base = tr(kind === 'text' ? 'Dokument' : 'Tabuľka');
   const names = new Set(files.map((f) => f.name));
   let n = 1;
   while (names.has(`${base} ${n}`)) n++;

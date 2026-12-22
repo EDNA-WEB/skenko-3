@@ -1,3 +1,4 @@
+import { tr, LOCALE } from '../i18n';
 import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { FileText, MoreVertical, Plus, FileDown, Pencil, Copy, Trash2, Search } from 'lucide-react-native';
@@ -19,12 +20,12 @@ const M = MODULES.text;
 
 export function newTextDoc(tplKey = 'blank') {
   const t = TEMPLATES.find((x) => x.key === tplKey) ?? TEMPLATES[0];
-  const name = tplKey === 'blank' ? nextName('text') : `${t.name} ${new Date().toLocaleDateString('sk-SK')}`;
+  const name = tplKey === 'blank' ? nextName('text') : `${tr(t.name)} ${new Date().toLocaleDateString(LOCALE)}`;
   const f = createOffice('text', name, { html: t.html(), isNew: true });
   nav.push({ name: 'textEditor', id: f.id });
 }
 
-export async function importDocx() {
+export async function importDocx(then?: 'pdf') {
   const r = await DocumentPicker.getDocumentAsync({
     type: ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain'],
     copyToCacheDirectory: true,
@@ -38,10 +39,10 @@ export async function importDocx() {
       const text = await file.text();
       const html = text.split(/\n{2,}/).map((p) => `<p>${p.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n/g, '<br>')}</p>`).join('');
       const f = createOffice('text', name, { html });
-      nav.push({ name: 'textEditor', id: f.id });
+      nav.push({ name: 'textEditor', id: f.id, then });
     } else {
       const f = createOffice('text', name, { docxB64: await file.base64() });
-      nav.push({ name: 'textEditor', id: f.id });
+      nav.push({ name: 'textEditor', id: f.id, then });
     }
   });
 }
@@ -117,7 +118,7 @@ export default function TextHome() {
 
 const st = StyleSheet.create({
   lab: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 10, fontSize: 12, fontFamily: F.b, color: C.mute, textTransform: 'uppercase', letterSpacing: 0.8 },
-  tpl: { height: 112, borderWidth: 1, borderColor: C.line, borderRadius: 8, padding: 10, backgroundColor: '#fff', elevation: 1, alignItems: 'center', justifyContent: 'center' },
+  tpl: { height: 112, borderWidth: 1, borderColor: C.line, borderRadius: 8, padding: 10, backgroundColor: C.card, elevation: 1, alignItems: 'center', justifyContent: 'center' },
   blank: { borderStyle: 'dashed', borderWidth: 2, elevation: 0 },
   line: { height: 3, backgroundColor: '#D7DBE1', borderRadius: 2, marginBottom: 5 },
   tplT: { fontFamily: F.sb, fontSize: 12, textAlign: 'center', marginTop: 7 },

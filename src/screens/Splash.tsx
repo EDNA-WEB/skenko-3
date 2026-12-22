@@ -52,7 +52,7 @@ const st = StyleSheet.create({
     width: 132,
     height: 132,
     borderRadius: 34,
-    backgroundColor: C.ink,
+    backgroundColor: '#141414',
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -60,7 +60,7 @@ const st = StyleSheet.create({
   },
   frame: { alignItems: 'center', justifyContent: 'center' },
   // skryje statickú čiaru ikony, namiesto nej beží animovaný lúč
-  maskLine: { position: 'absolute', left: 20, right: 20, top: 39, height: 6, backgroundColor: C.ink },
+  maskLine: { position: 'absolute', left: 20, right: 20, top: 39, height: 6, backgroundColor: '#141414' },
   beam: {
     position: 'absolute',
     left: 26,
@@ -78,7 +78,7 @@ const st = StyleSheet.create({
   tag: { fontFamily: F.sb, fontSize: 15, color: 'rgba(0,0,0,.6)', marginTop: 8 },
   bottom: { position: 'absolute', bottom: 56, left: 0, right: 0, alignItems: 'center', gap: 10 },
   bar: { width: 180, height: 6, borderRadius: 3, backgroundColor: 'rgba(0,0,0,.15)', overflow: 'hidden' },
-  barIn: { height: '100%', backgroundColor: C.ink, borderRadius: 3 },
+  barIn: { height: '100%', backgroundColor: '#141414', borderRadius: 3 },
   small: { fontFamily: F.m, fontSize: 13, color: 'rgba(0,0,0,.6)' },
   credit: { marginTop: 26, fontFamily: F.sb, fontSize: 12, color: 'rgba(0,0,0,.45)', letterSpacing: 0.3 },
 });

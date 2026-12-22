@@ -159,14 +159,14 @@ function Tool({ icon, label, onPress, danger, disabled }: { icon: React.ReactNod
 
 const st = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, rowGap: 22 },
-  pg: { borderRadius: 8, borderWidth: 1, borderColor: C.line, backgroundColor: '#fff', elevation: 1 },
+  pg: { borderRadius: 8, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, elevation: 1 },
   pgSel: { borderWidth: 3, borderColor: C.y },
-  no: { position: 'absolute', bottom: -11, alignSelf: 'center', backgroundColor: C.ink, borderRadius: 10, paddingHorizontal: 9, paddingVertical: 2 },
+  no: { position: 'absolute', bottom: -11, alignSelf: 'center', backgroundColor: C.inv, borderRadius: 10, paddingHorizontal: 9, paddingVertical: 2 },
   noT: { color: '#fff', fontFamily: F.b, fontSize: 11 },
   add: { borderStyle: 'dashed', borderWidth: 2, borderColor: '#CFD3DA', alignItems: 'center', justifyContent: 'center', gap: 6, elevation: 0 },
   info: { marginTop: 26, backgroundColor: C.soft, borderRadius: 12, padding: 12 },
   infoT: { fontSize: 13, color: C.ink2, fontFamily: F.m },
-  tools: { position: 'absolute', left: 16, right: 16, bottom: 96, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line, borderRadius: 16, flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 10, elevation: 3 },
+  tools: { position: 'absolute', left: 16, right: 16, bottom: 96, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, borderRadius: 16, flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 10, elevation: 3 },
   tool: { alignItems: 'center', gap: 5, paddingHorizontal: 6, paddingVertical: 4 },
   bottom: { position: 'absolute', left: 20, right: 20, bottom: 18, flexDirection: 'row', gap: 10 },
 });

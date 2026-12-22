@@ -2,10 +2,23 @@ import React from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { BrandIcon } from '../brand/Logo';
 import Constants from 'expo-constants';
-import { C, F } from '../theme';
+import { C, F, UI, setUi } from '../theme';
+import { isEN, tr } from '../i18n';
+import { reloadAppAsync } from 'expo';
 import { T } from '../components/ui';
 import { deleteAll, formatSize, setSettings, useSettings, useStore } from '../store';
 import { deleteAllOffice, useOffice } from '../files';
+
+const PRIVACY_EN = `SKENKO 3 requires no sign-up, collects no personal data and contains no ads or tracking.
+
+• Scans, PDFs, documents and spreadsheets are stored only on your phone.
+• Text recognition runs right on your phone (Google ML Kit); images are not sent anywhere.
+• The camera is only used for scanning when you start it.
+• A file leaves your phone only when you share or print it yourself.
+• Uninstalling the app deletes all its files.
+
+Contact: matusvanberes@gmail.com
+Developed by Matúš Bereš`;
 
 const PRIVACY = `SKENKO 3 nevyžaduje registráciu, nezbiera žiadne osobné údaje a neobsahuje reklamy ani sledovanie.
 
@@ -29,16 +42,37 @@ export default function Settings() {
         <T style={{ fontFamily: F.xb, fontSize: 26, letterSpacing: -0.4 }}>Nastavenia</T>
       </View>
 
+      <T style={st.lab}>Vzhľad</T>
+      <Seg
+        value={UI.theme}
+        options={[
+          ['system', 'Podľa telefónu'],
+          ['light', 'Svetlý'],
+          ['dark', 'Tmavý'],
+        ]}
+        onChange={(v) => changeUi({ theme: v as any })}
+      />
+      <T style={st.lab}>Jazyk</T>
+      <Seg
+        value={UI.lang}
+        options={[
+          ['system', 'Podľa telefónu'],
+          ['sk', 'Slovenčina'],
+          ['en', 'English'],
+        ]}
+        onChange={(v) => changeUi({ lang: v as any })}
+      />
+
       <T style={st.lab}>SKENKO Scan – rozpoznávanie textu</T>
       <Row
         t="Rozpoznať text automaticky"
         s="Po každom skenovaní sa text prečíta sám (offline, v telefóne)."
-        right={<Switch value={s.autoOcr} onValueChange={(v) => setSettings({ autoOcr: v })} trackColor={{ true: C.y, false: '#D5D8DD' }} thumbColor="#fff" />}
+        right={<Switch value={s.autoOcr} onValueChange={(v) => setSettings({ autoOcr: v })} trackColor={{ true: C.y, false: C.line }} thumbColor="#fff" />}
       />
       <Row
         t="Hľadateľné PDF"
         s="Do PDF sa vloží neviditeľný text, takže sa dá vyhľadávať a kopírovať aj v iných appkách."
-        right={<Switch value={s.textLayer} onValueChange={(v) => setSettings({ textLayer: v })} trackColor={{ true: C.y, false: '#D5D8DD' }} thumbColor="#fff" />}
+        right={<Switch value={s.textLayer} onValueChange={(v) => setSettings({ textLayer: v })} trackColor={{ true: C.y, false: C.line }} thumbColor="#fff" />}
       />
 
       <T style={st.lab}>Úložisko</T>
@@ -55,8 +89,17 @@ export default function Settings() {
       </Pressable>
 
       <T style={st.lab}>O aplikácii</T>
-      <Pressable onPress={() => Alert.alert('Ochrana súkromia', PRIVACY)}>
+      <Pressable onPress={() => Alert.alert('Ochrana súkromia', isEN ? PRIVACY_EN : PRIVACY)}>
         <Row t="Ochrana súkromia" s="Čo SKENKO robí s tvojimi údajmi (nič neodosiela)." />
+      </Pressable>
+
+      <Pressable
+        onPress={() => {
+          setUi({ onboarded: false });
+          reloadAppAsync().catch(() => {});
+        }}
+      >
+        <Row t="Ukázať úvod znova" />
       </Pressable>
 
       <View style={st.about}>
@@ -76,6 +119,35 @@ export default function Settings() {
   );
 }
 
+function changeUi(p: Parameters<typeof setUi>[0]) {
+  setUi(p);
+  Alert.alert(tr('Zmena sa prejaví po reštarte appky.'), undefined, [
+    { text: 'Neskôr' },
+    { text: 'Reštartovať teraz', onPress: () => reloadAppAsync().catch(() => {}) },
+  ]);
+}
+
+function Seg({ value, options, onChange }: { value: string; options: [string, string][]; onChange: (v: string) => void }) {
+  const [v, setV] = React.useState(value);
+  return (
+    <View style={[st.seg, { backgroundColor: C.soft, borderColor: C.line }]}>
+      {options.map(([k, l]) => (
+        <Pressable
+          key={k}
+          onPress={() => {
+            if (k === v) return;
+            setV(k);
+            onChange(k);
+          }}
+          style={[st.segI, k === v && { backgroundColor: C.card, elevation: 2, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4 }]}
+        >
+          <T style={{ fontFamily: k === v ? F.b : F.sb, fontSize: 13, color: k === v ? C.ink : C.mute }}>{l}</T>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 function Row({ t, s, right, danger }: { t: string; s?: string; right?: React.ReactNode; danger?: boolean }) {
   return (
     <View style={st.row}>
@@ -89,8 +161,10 @@ function Row({ t, s, right, danger }: { t: string; s?: string; right?: React.Rea
 }
 
 const st = StyleSheet.create({
+  seg: { flexDirection: 'row', marginHorizontal: 20, marginBottom: 6, borderRadius: 14, borderWidth: 1, padding: 4, gap: 4 },
+  segI: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 11 },
   lab: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 8, fontSize: 12, fontFamily: F.b, color: C.mute, textTransform: 'uppercase', letterSpacing: 0.8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 20, marginBottom: 8, borderWidth: 1, borderColor: C.line, borderRadius: 14, padding: 14 },
   about: { alignItems: 'center', marginTop: 28, paddingHorizontal: 30 },
-  lg: { width: 64, height: 64, borderRadius: 18, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' },
+  lg: { width: 64, height: 64, borderRadius: 18, backgroundColor: C.inv, alignItems: 'center', justifyContent: 'center' },
 });

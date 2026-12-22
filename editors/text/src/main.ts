@@ -1,3 +1,4 @@
+import { setLang } from '../../shared/i18n';
 import './style.css';
 import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
@@ -1332,10 +1333,19 @@ function esc(s: string) {
   return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+let thenAction: string | null = null;
+function runThen() {
+  if (thenAction !== 'pdf') return;
+  thenAction = null;
+  setTimeout(() => doExport('pdf'), 700);
+}
+
 // ---------------- správy z appky ----------------
 function handle(m: any) {
   switch (m.type) {
     case 'load': {
+      setLang(m.lang, '#editor, .hdrtxt, .ftrtxt, .wm');
+      thenAction = m.then ?? null;
       if (m.fontBase) {
         FONT_BASE = m.fontBase;
         loadFonts();
@@ -1355,6 +1365,7 @@ function handle(m: any) {
       updateUndo();
       if (m.isNew) setTimeout(() => editor.commands.focus('end'), 300);
       if (m.html && !m.doc) scheduleSave();
+      runThen();
       break;
     }
     case 'insertImage':
@@ -1393,6 +1404,7 @@ async function importDocx(b64: string) {
     toast('Súbor sa nepodarilo otvoriť: ' + e.message);
   }
   loaded = true;
+  setTimeout(runThen, 50);
   applyPage();
   renderBody();
   refresh();

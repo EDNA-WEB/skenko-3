@@ -1,3 +1,4 @@
+import { tr, LOCALE } from '../i18n';
 import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
@@ -78,7 +79,7 @@ export default function PdfHome() {
           onPress: async () => {
             const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, quality: 0.85, orderedSelection: true });
             if (r.canceled || !r.assets.length) return;
-            const d = await withBusy('Vytváram PDF…', () => createFromScans(r.assets.map((a) => a.uri), `PDF z fotiek ${new Date().toLocaleDateString('sk-SK')}`, 'import'));
+            const d = await withBusy('Vytváram PDF…', () => createFromScans(r.assets.map((a) => a.uri), tr(`PDF z fotiek ${new Date().toLocaleDateString(LOCALE)}`), 'import'));
             if (d) openEditor(d.id);
           },
         },
@@ -226,7 +227,7 @@ export default function PdfHome() {
       <PromptModal
         visible={blank}
         title="Názov nového PDF"
-        initial={`Nové PDF ${new Date().toLocaleDateString('sk-SK')}`}
+        initial={tr(`Nové PDF ${new Date().toLocaleDateString(LOCALE)}`)}
         onCancel={() => setBlank(false)}
         onOk={async (v) => {
           setBlank(false);
@@ -248,7 +249,7 @@ function Tagx({ t }: { t: string }) {
 
 const st = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingHorizontal: 20, paddingTop: 6 },
-  big: { width: '47.8%', borderRadius: 22, borderWidth: 1, borderColor: C.line, padding: 15, backgroundColor: '#fff' },
+  big: { width: '47.8%', borderRadius: 22, borderWidth: 1, borderColor: C.line, padding: 15, backgroundColor: C.card },
   bigIc: { width: 42, height: 42, borderRadius: 13, backgroundColor: M.soft, alignItems: 'center', justifyContent: 'center' },
   bigT: { fontFamily: F.xb, fontSize: 16, marginTop: 14, letterSpacing: -0.2 },
   bigS: { fontSize: 12, color: C.mute, marginTop: 2 },
@@ -258,7 +259,7 @@ const st = StyleSheet.create({
   toolIc: { width: 56, height: 56, borderRadius: 18, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' },
   toolT: { fontFamily: F.sb, fontSize: 11.5, color: C.ink2, textAlign: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 13, marginHorizontal: 20, marginBottom: 10, borderWidth: 1, borderColor: C.line, borderRadius: 18, padding: 10 },
-  thumb: { width: 52, height: 68, borderRadius: 7, overflow: 'hidden', borderWidth: 1, borderColor: C.line, backgroundColor: '#fff' },
+  thumb: { width: 52, height: 68, borderRadius: 7, overflow: 'hidden', borderWidth: 1, borderColor: C.line, backgroundColor: C.card },
   badge: { position: 'absolute', left: 0, bottom: 0, backgroundColor: RED, paddingHorizontal: 5, paddingVertical: 2, borderTopRightRadius: 6 },
   tag: { alignSelf: 'flex-start', marginTop: 6, backgroundColor: M.soft, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
 });

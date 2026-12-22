@@ -9,15 +9,15 @@ import { Doc, getSettings } from './store';
 
 import { ModuleKey } from './modules';
 
-export type Tab = 'home' | 'files' | 'search' | 'settings';
+export type Tab = 'home' | 'files' | 'search' | 'tools' | 'settings';
 export type Route =
   | { name: 'tabs' }
   | { name: 'editor'; id: string }
   | { name: 'viewer'; id: string; page?: number; q?: string }
   | { name: 'scanDocs' }
   | { name: 'scanTools' }
-  | { name: 'textEditor'; id: string }
-  | { name: 'sheetEditor'; id: string }
+  | { name: 'textEditor'; id: string; then?: 'pdf' }
+  | { name: 'sheetEditor'; id: string; then?: 'pdf' }
   | { name: 'pdfEditor'; id: string; tool?: string }
   | { name: 'scanner' };
 

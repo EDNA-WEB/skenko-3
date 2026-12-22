@@ -6,6 +6,7 @@ import PdfThumbnail from 'react-native-pdf-thumbnail';
 import { File } from 'expo-file-system';
 import { ChevronDown, ChevronUp, Copy, FileText, FileType, Search, Share2, X, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { C, F } from '../theme';
+import { tr } from '../i18n';
 import { Header, T } from '../components/ui';
 import { getDoc, norm, pdfFile, useStore } from '../store';
 import { exportFile, safeName } from '../pdf';
@@ -91,7 +92,7 @@ export default function Viewer({ id, page = 0, q: q0 = '' }: { id: string; page?
             value={q}
             onChangeText={setQ}
             autoFocus={!q0}
-            placeholder="Hľadať v dokumente…"
+            placeholder={tr("Hľadať v dokumente…")}
             placeholderTextColor="#a08a3a"
             style={st.foundIn}
           />
@@ -210,10 +211,10 @@ const st = StyleSheet.create({
   found: { marginHorizontal: 20, marginBottom: 8, backgroundColor: C.yl, borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
   foundIn: { flex: 1, paddingVertical: 10, fontFamily: F.sb, color: '#5a4a00', fontSize: 14 },
   foundT: { fontFamily: F.b, color: '#5a4a00', fontSize: 13 },
-  page: { marginHorizontal: 20, marginTop: 6, borderRadius: 10, borderWidth: 1, borderColor: C.line, overflow: 'hidden', backgroundColor: '#fff' },
+  page: { marginHorizontal: 20, marginTop: 6, borderRadius: 10, borderWidth: 1, borderColor: C.line, overflow: 'hidden', backgroundColor: C.card },
   pager: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 22, marginTop: 14 },
   pbtn: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
-  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 360, backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 20, paddingTop: 12, elevation: 16 },
+  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 360, backgroundColor: C.card, borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 20, paddingTop: 12, elevation: 16 },
   grab: { width: 44, height: 5, borderRadius: 3, backgroundColor: '#DCDFE4', alignSelf: 'center', marginBottom: 14 },
   shh: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   conf: { fontFamily: F.b, fontSize: 12, color: C.green, backgroundColor: C.greenBg, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8, overflow: 'hidden' },

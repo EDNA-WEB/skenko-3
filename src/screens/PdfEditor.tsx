@@ -1,3 +1,4 @@
+import { LANG } from '../i18n';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, BackHandler, View } from 'react-native';
 import { WebView as RNWebView } from 'react-native-webview';
@@ -52,10 +53,10 @@ export default function PdfEditor({ id, tool }: { id: string; tool?: string }) {
     switch (m.type) {
       case 'ready':
         if (!d) return nav.back();
-        send({ type: 'load', name: d.name, url: pdfFile(id).uri, fontBase: base || '', tool: tool === 'form' ? undefined : tool });
+        send({ type: 'load', lang: LANG, name: d.name, url: pdfFile(id).uri, fontBase: base || '', tool: tool === 'form' ? undefined : tool });
         break;
       case 'needBytes':
-        send({ type: 'load', name: d?.name, b64: await pdfFile(id).base64(), fontBase: base || '', tool });
+        send({ type: 'load', lang: LANG, name: d?.name, b64: await pdfFile(id).base64(), fontBase: base || '', tool });
         break;
       case 'saved': {
         if (m.changed) {

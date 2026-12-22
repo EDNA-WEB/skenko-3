@@ -1,3 +1,4 @@
+import { tr, LOCALE } from '../i18n';
 import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Sheet as SheetIc, MoreVertical, Plus, FileDown, Pencil, Copy, Trash2 } from 'lucide-react-native';
@@ -25,12 +26,12 @@ const TPL: { key: string; name: string; tint: string }[] = [
 
 export function newSheetFile(tpl = 'blank') {
   const t = TPL.find((x) => x.key === tpl) ?? TPL[0];
-  const name = tpl === 'blank' ? nextName('sheets') : `${t.name} ${new Date().toLocaleDateString('sk-SK')}`;
+  const name = tpl === 'blank' ? nextName('sheets') : `${tr(t.name)} ${new Date().toLocaleDateString(LOCALE)}`;
   const f = createOffice('sheets', name, { template: tpl });
   nav.push({ name: 'sheetEditor', id: f.id });
 }
 
-export async function importSheet() {
+export async function importSheet(then?: 'pdf') {
   const r = await DocumentPicker.getDocumentAsync({
     type: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'text/csv', 'text/comma-separated-values', 'application/vnd.ms-excel'],
     copyToCacheDirectory: true,
@@ -43,7 +44,7 @@ export async function importSheet() {
     if (/\.xls$/i.test(a.name)) throw new Error('Starý formát .xls zatiaľ nepodporujem – ulož ho ako .xlsx.');
     const content = /\.csv$/i.test(a.name) ? { csv: await file.text() } : { xlsxB64: await file.base64() };
     const f = createOffice('sheets', name, content);
-    nav.push({ name: 'sheetEditor', id: f.id });
+    nav.push({ name: 'sheetEditor', id: f.id, then });
   });
 }
 

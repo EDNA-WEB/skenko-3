@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Folder, Search, X, FileText } from 'lucide-react-native';
 import { C, F } from '../theme';
+import { tr } from '../i18n';
 import { DocRow, Empty, Header, T } from '../components/ui';
 import { Doc, FOLDERS, docText, folderOf, norm, useStore } from '../store';
 import { nav, useNav } from '../nav';
@@ -63,7 +64,7 @@ export default function Docs() {
         <TextInput
           value={q}
           onChangeText={nav.setDocsQuery}
-          placeholder="Hľadať slovo vo všetkých dokumentoch…"
+          placeholder={tr("Hľadať slovo vo všetkých dokumentoch…")}
           placeholderTextColor={C.mute}
           style={st.searchIn}
         />
@@ -141,8 +142,8 @@ export default function Docs() {
 const st = StyleSheet.create({
   search: { marginHorizontal: 20, marginTop: 12, marginBottom: 12, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
   searchIn: { flex: 1, paddingVertical: 12, fontSize: 14.5, fontFamily: F.r, color: C.ink },
-  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: C.line, backgroundColor: '#fff' },
-  chipOn: { backgroundColor: C.ink, borderColor: C.ink },
+  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: C.line, backgroundColor: C.card },
+  chipOn: { backgroundColor: C.inv, borderColor: C.inv },
   chipT: { fontFamily: F.sb, fontSize: 13, color: C.ink2 },
   folder: { flexDirection: 'row', alignItems: 'center', gap: 14, borderWidth: 1, borderColor: C.line, borderRadius: 14, padding: 12 },
   fIc: { width: 42, height: 42, borderRadius: 12, backgroundColor: C.yl, alignItems: 'center', justifyContent: 'center' },

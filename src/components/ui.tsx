@@ -13,10 +13,15 @@ import {
 } from 'react-native';
 import { ArrowLeft, MoreVertical } from 'lucide-react-native';
 import { C, F } from '../theme';
+import { tr, trChildren } from '../i18n';
 import { Doc, formatDate, pagesLabel } from '../store';
 
-export function T({ style, ...p }: React.ComponentProps<typeof Text>) {
-  return <Text {...p} style={[{ fontFamily: F.r, color: C.ink }, style]} />;
+export function T({ style, children, ...p }: React.ComponentProps<typeof Text>) {
+  return (
+    <Text {...p} style={[{ fontFamily: F.r, color: C.ink }, style]}>
+      {trChildren(children)}
+    </Text>
+  );
 }
 
 export function Header({
@@ -83,8 +88,8 @@ export function Btn({
       style={({ pressed }) => [
         s.btn,
         kind === 'y' && { backgroundColor: C.y },
-        kind === 's' && { borderWidth: 1, borderColor: C.line, backgroundColor: '#fff' },
-        kind === 'dark' && { backgroundColor: C.ink },
+        kind === 's' && { borderWidth: 1, borderColor: C.line, backgroundColor: C.card },
+        kind === 'dark' && { backgroundColor: C.inv },
         (pressed || disabled) && { opacity: 0.6 },
         style,
       ]}
@@ -244,12 +249,12 @@ export const s = StyleSheet.create({
   btnT: { fontFamily: F.b, fontSize: 15.5 } as TextStyle,
   tag: { backgroundColor: C.soft, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
   tagT: { fontFamily: F.b, fontSize: 11, color: C.ink2 } as TextStyle,
-  thumb: { backgroundColor: '#fff', borderWidth: 1, borderColor: C.line, borderRadius: 8, overflow: 'hidden' },
+  thumb: { backgroundColor: C.card, borderWidth: 1, borderColor: C.line, borderRadius: 8, overflow: 'hidden' },
   row: { flexDirection: 'row', gap: 14, alignItems: 'center', borderWidth: 1, borderColor: C.line, borderRadius: 16, padding: 12, marginHorizontal: 20, marginBottom: 10 },
   busyBg: { flex: 1, backgroundColor: 'rgba(0,0,0,.35)', alignItems: 'center', justifyContent: 'center' },
-  busy: { backgroundColor: '#fff', borderRadius: 20, padding: 26, alignItems: 'center', minWidth: 220, maxWidth: '86%' },
+  busy: { backgroundColor: C.card, borderRadius: 20, padding: 26, alignItems: 'center', minWidth: 220, maxWidth: '86%' },
   input: { borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 14, fontSize: 16, fontFamily: F.m, color: C.ink },
-  sheet: { backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 20, paddingBottom: 34, width: '100%' },
+  sheet: { backgroundColor: C.card, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 20, paddingBottom: 34, width: '100%' },
   grab: { width: 44, height: 5, borderRadius: 3, backgroundColor: '#DCDFE4', alignSelf: 'center', marginBottom: 14 },
   sheetItem: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 15, paddingHorizontal: 8, borderRadius: 12 },
 });

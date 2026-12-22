@@ -7,10 +7,10 @@ import { preloadEditors } from './src/editorHtml';
 import { prefetchOcr } from './modules/skenko-native';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
-import { BlurTargetView, BlurView } from 'expo-blur';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Folder, Home as HomeIc, Plus, Search, Settings as SetIc } from 'lucide-react-native';
-import { C, F } from './src/theme';
+import { Folder, Home as HomeIc, LayoutGrid, Plus, ScanLine, Settings as SetIc } from 'lucide-react-native';
+import { C, F, UI, isDark, setUi } from './src/theme';
+import { installI18n } from './src/i18n';
 import { Busy, T } from './src/components/ui';
 import { CreateAction, CreateMenu, ModuleSwitcher, createIcons } from './src/components/modui';
 import { loadStore } from './src/store';
@@ -18,7 +18,9 @@ import { loadOffice } from './src/files';
 import { MODULES } from './src/modules';
 import { Tab, nav, scanNew, useNav } from './src/nav';
 import Splash from './src/screens/Splash';
-import Hub from './src/screens/Hub';
+import Home from './src/screens/Home';
+import ToolsHub from './src/screens/ToolsHub';
+import Onboarding from './src/screens/Onboarding';
 import ScanHome from './src/screens/ScanHome';
 import Docs from './src/screens/Docs';
 import Editor from './src/screens/Editor';
@@ -34,6 +36,7 @@ import Scanner from './src/screens/Scanner';
 import SheetsHome, { importSheet, newSheetFile } from './src/screens/SheetsHome';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+installI18n();
 
 export default function App() {
   return (
@@ -59,12 +62,12 @@ class Guard extends React.Component<{ children: React.ReactNode }, { err: Error 
       <View style={{ flex: 1, backgroundColor: C.bg, padding: 24, paddingTop: 80, gap: 14 }}>
         <T style={{ fontFamily: F.xb, fontSize: 22 }}>Ups, niečo sa pokazilo</T>
         <T style={{ color: C.ink2, lineHeight: 21 }}>Tvoje dokumenty sú v bezpečí. Skopíruj chybu a pošli ju vývojárovi, potom pokračuj.</T>
-        <View style={{ backgroundColor: '#fff', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: C.line }}>
+        <View style={{ backgroundColor: C.card, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: C.line }}>
           <T style={{ fontSize: 12, color: C.ink2 }} selectable>
             {detail}
           </T>
         </View>
-        <Pressable onPress={() => Clipboard.setStringAsync(detail)} style={{ height: 48, borderRadius: 14, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }}>
+        <Pressable onPress={() => Clipboard.setStringAsync(detail)} style={{ height: 48, borderRadius: 14, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center', backgroundColor: C.card }}>
           <T style={{ fontFamily: F.b }}>Kopírovať chybu</T>
         </Pressable>
         <Pressable
@@ -96,7 +99,7 @@ function Root() {
   const fade = useRef(new Animated.Value(1)).current;
   const navState = useNav();
   const insets = useSafeAreaInsets();
-  const blurTarget = useRef<React.ComponentRef<typeof View>>(null);
+  const [showOnb, setShowOnb] = useState(!UI.onboarded);
 
   useEffect(() => {
     Promise.all([loadStore(), loadOffice()]).finally(() => setReady(true));
@@ -132,18 +135,19 @@ function Root() {
   else if (top.name === 'viewer') screen = <Viewer key={top.id + (top.page ?? 0)} id={top.id} page={top.page} q={top.q} />;
   else if (top.name === 'scanDocs') screen = <Docs />;
   else if (top.name === 'scanTools') screen = <Tools />;
-  else if (top.name === 'textEditor') screen = <TextEditor key={top.id} id={top.id} />;
+  else if (top.name === 'textEditor') screen = <TextEditor key={top.id} id={top.id} then={top.then} />;
   else if (top.name === 'scanner') screen = <Scanner />;
   else if (top.name === 'pdfEditor') screen = <PdfEditor key={top.id} id={top.id} tool={top.tool} />;
-  else if (top.name === 'sheetEditor') screen = <TextEditor key={top.id} id={top.id} kind="sheets" />;
+  else if (top.name === 'sheetEditor') screen = <TextEditor key={top.id} id={top.id} kind="sheets" then={top.then} />;
   else if (navState.tab === 'files') screen = <Files />;
   else if (navState.tab === 'search') screen = <Files search />;
+  else if (navState.tab === 'tools') screen = <ToolsHub />;
   else if (navState.tab === 'settings') screen = <Settings />;
   else if (mod === 'scan') screen = <ScanHome />;
   else if (mod === 'text') screen = <TextHome />;
   else if (mod === 'sheets') screen = <SheetsHome />;
   else if (mod === 'pdf') screen = <PdfHome />;
-  else screen = <Hub />;
+  else screen = <Home />;
 
   const showTabs = top.name === 'tabs';
   const fullBleed = top.name === 'textEditor' || top.name === 'sheetEditor' || top.name === 'pdfEditor' || top.name === 'scanner';
@@ -166,15 +170,28 @@ function Root() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <StatusBar style={topColor ? 'light' : 'dark'} />
+      <StatusBar style={topColor || isDark || showOnb ? 'light' : 'dark'} />
       {topColor && <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: topColor, zIndex: 2 }} />}
-      <BlurTargetView ref={blurTarget} style={{ flex: 1, paddingTop: insets.top, paddingBottom: showTabs || fullBleed ? (fullBleed ? insets.bottom : 0) : insets.bottom, backgroundColor: C.bg }}>
+      <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: showTabs || fullBleed ? (fullBleed ? insets.bottom : 0) : insets.bottom, backgroundColor: C.bg }}>
         {screen}
-      </BlurTargetView>
-      {showTabs && <GlassBar tab={navState.tab} bottom={insets.bottom} blurTarget={blurTarget} />}
+      </View>
+      {showTabs && navState.tab === 'home' && (
+        <Pressable onPress={() => nav.create(true)} style={({ pressed }) => [st.fab, { bottom: insets.bottom + 100 }, pressed && { transform: [{ scale: 0.94 }] }]}>
+          <Plus size={30} color="#111" strokeWidth={2.4} />
+        </Pressable>
+      )}
+      {showTabs && <BottomBar tab={navState.tab} bottom={insets.bottom} />}
       <CreateMenu visible={navState.createOpen} actions={actions} />
       <ModuleSwitcher visible={navState.switcherOpen} current={mod} />
       <Busy text={navState.busy} />
+      {showOnb && !splash && (
+        <Onboarding
+          onDone={() => {
+            setUi({ onboarded: true });
+            setShowOnb(false);
+          }}
+        />
+      )}
       {splash && (
         <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]}>
           <Splash progress={progress} />
@@ -184,57 +201,53 @@ function Root() {
   );
 }
 
-function GlassBar({ tab, bottom, blurTarget }: { tab: Tab; bottom: number; blurTarget: React.RefObject<React.ComponentRef<typeof View> | null> }) {
-  const mod = useNav().module;
-  const M = mod ? MODULES[mod] : MODULES.scan;
-  const items: ({ key: Tab; label: string; Icon: typeof HomeIc } | null)[] = [
+function BottomBar({ tab, bottom }: { tab: Tab; bottom: number }) {
+  const items: { key: Tab | 'scan'; label: string; Icon: typeof HomeIc }[] = [
     { key: 'home', label: 'Domov', Icon: HomeIc },
     { key: 'files', label: 'Súbory', Icon: Folder },
-    null,
-    { key: 'search', label: 'Hľadať', Icon: Search },
+    { key: 'scan', label: 'Skenovať', Icon: ScanLine },
+    { key: 'tools', label: 'Nástroje', Icon: LayoutGrid },
     { key: 'settings', label: 'Nastavenia', Icon: SetIc },
   ];
+  const activeKey = tab === 'search' ? 'files' : tab;
   return (
     <View style={[st.wrap, { bottom: bottom + 12 }]} pointerEvents="box-none">
-      <View style={st.bar}>
-        <BlurView blurTarget={blurTarget} blurMethod="dimezisBlurViewSdk31Plus" intensity={60} tint="light" style={StyleSheet.absoluteFill} />
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.62)' }]} />
-        {items.map((it) =>
-          it === null ? (
-            <Pressable key="plus" onPress={() => nav.create(true)} style={({ pressed }) => [st.plus, { backgroundColor: M.color, shadowColor: M.color }, pressed && { transform: [{ scale: 0.94 }] }]}>
-              <Plus size={28} color={M.fg} strokeWidth={2.4} />
+      <View style={[st.bar, { backgroundColor: C.bar, borderColor: C.line }]}>
+        {items.map((it) => {
+          const on = it.key === activeKey;
+          const scan = it.key === 'scan';
+          return (
+            <Pressable
+              key={it.key}
+              style={({ pressed }) => [st.item, on && { backgroundColor: isDark ? 'rgba(255,204,26,.16)' : '#FFF3C4' }, pressed && { opacity: 0.7 }]}
+              onPress={() => {
+                if (scan) return scanNew();
+                if (it.key === 'home') return nav.module(null);
+                nav.tab(it.key as Tab);
+              }}
+            >
+              {scan ? (
+                <View style={st.scanBtn}>
+                  <ScanLine size={22} color="#111" strokeWidth={2.2} />
+                </View>
+              ) : (
+                <it.Icon size={22} color={on ? (isDark ? C.y : '#111') : C.mute} strokeWidth={on ? 2.3 : 1.9} />
+              )}
+              <T style={{ fontFamily: on ? F.b : F.sb, fontSize: 10.5, color: on ? C.ink : C.mute }} numberOfLines={1}>
+                {it.label}
+              </T>
             </Pressable>
-          ) : (
-            <Pressable key={it.key} style={[st.item, tab === it.key && { backgroundColor: M.color + '38' }]} onPress={() => nav.tab(it.key)}>
-              <it.Icon size={22} color={tab === it.key ? C.ink : '#6B7079'} strokeWidth={1.9} />
-              <T style={[st.label, tab === it.key && { color: C.ink }]}>{it.label}</T>
-            </Pressable>
-          ),
-        )}
+          );
+        })}
       </View>
     </View>
   );
 }
 
 const st = StyleSheet.create({
-  wrap: { position: 'absolute', left: 14, right: 14 },
-  bar: {
-    height: 72,
-    borderRadius: 26,
-    overflow: 'hidden',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    paddingHorizontal: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.8)',
-    elevation: 12,
-    shadowColor: '#111',
-    shadowOpacity: 0.16,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-  },
-  item: { alignItems: 'center', gap: 3, width: 66, paddingVertical: 7, borderRadius: 18 },
-  label: { fontFamily: F.sb, fontSize: 10.5, color: '#6B7079' },
-  plus: { width: 58, height: 58, borderRadius: 20, alignItems: 'center', justifyContent: 'center', elevation: 8, shadowOpacity: 0.5, shadowRadius: 10, shadowOffset: { width: 0, height: 6 } },
+  wrap: { position: 'absolute', left: 12, right: 12 },
+  bar: { height: 76, borderRadius: 30, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 6, elevation: 12, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } },
+  item: { alignItems: 'center', gap: 4, width: 70, paddingVertical: 7, borderRadius: 22 },
+  scanBtn: { width: 40, height: 30, borderRadius: 11, backgroundColor: '#FFCC1A', alignItems: 'center', justifyContent: 'center' },
+  fab: { position: 'absolute', right: 20, width: 60, height: 60, borderRadius: 22, backgroundColor: '#FFCC1A', alignItems: 'center', justifyContent: 'center', elevation: 10, shadowColor: '#B88A00', shadowOpacity: 0.45, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } },
 });

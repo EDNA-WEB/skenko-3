@@ -7,6 +7,7 @@ import { queueOcr } from '../ocr';
 import { getSettings } from '../store';
 import { ModuleHeader } from '../components/modui';
 import { C, F } from '../theme';
+import { tr } from '../i18n';
 import { T, Thumb, Tag } from '../components/ui';
 import { formatSize, useStore } from '../store';
 import { nav, scanNew, withBusy } from '../nav';
@@ -36,7 +37,7 @@ export default function ScanHome() {
         <TextInput
           value={q}
           onChangeText={setQ}
-          placeholder="Hľadať v skenoch aj v rozpoznanom texte…"
+          placeholder={tr("Hľadať v skenoch aj v rozpoznanom texte…")}
           placeholderTextColor={C.mute}
           style={st.searchIn}
           returnKeyType="search"
@@ -132,7 +133,7 @@ const st = StyleSheet.create({
   search: { marginHorizontal: 20, marginTop: 6, marginBottom: 16, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
   searchIn: { flex: 1, paddingVertical: 12, fontSize: 14.5, fontFamily: F.r, color: C.ink },
   qa: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingHorizontal: 20 },
-  q: { width: '47.8%', height: 104, borderWidth: 1, borderColor: C.line, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: '#fff' },
+  q: { width: '47.8%', height: 104, borderWidth: 1, borderColor: C.line, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: C.card },
   sh: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 22, paddingBottom: 10 },
   rcBox: { height: 128, borderRadius: 10, backgroundColor: C.soft, borderWidth: 1, borderColor: C.line, padding: 9 },
   rcName: { fontFamily: F.sb, fontSize: 12.5, marginTop: 7 },
