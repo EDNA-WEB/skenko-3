@@ -8,6 +8,7 @@ import { ModLogo } from '../components/modui';
 import { MODULES, ModuleKey } from '../modules';
 import { docText, formatDate, norm, useStore } from '../store';
 import { useOffice } from '../files';
+import { noteText, noteTitle, useNotes } from '../notes';
 import { nav, officeRoute } from '../nav';
 
 type Item = { key: string; m: ModuleKey; name: string; t: number; text: string; thumb?: string; sub: string; open: () => void; hitPage?: number };
@@ -16,6 +17,7 @@ type Item = { key: string; m: ModuleKey; name: string; t: number; text: string; 
 export default function Files({ search }: { search?: boolean }) {
   const scans = useStore();
   const office = useOffice();
+  const notes = useNotes();
   const [q, setQ] = useState('');
   const [f, setF] = useState<ModuleKey | null>(null);
 
@@ -45,6 +47,18 @@ export default function Files({ search }: { search?: boolean }) {
         nav.push(officeRoute(o.kind, o.id));
       },
     })),
+    ...notes.map((n) => ({
+      key: 'n' + n.id,
+      m: 'notes' as ModuleKey,
+      name: noteTitle(n),
+      t: n.updated,
+      text: noteText(n) + '\n' + n.blocks.map((b) => (b.t === 'audio' ? b.name : '')).join(' '),
+      sub: 'poznámka',
+      open: () => {
+        nav.module('notes');
+        nav.push({ name: 'noteEditor', id: n.id });
+      },
+    })),
   ].sort((a, b) => b.t - a.t);
 
   const nq = norm(q.trim());
@@ -69,7 +83,7 @@ export default function Files({ search }: { search?: boolean }) {
     <View style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
         <T style={{ fontFamily: F.xb, fontSize: 26, letterSpacing: -0.4 }}>{search ? 'Hľadať' : 'Súbory'}</T>
-        <T style={{ color: C.mute, marginTop: 2 }}>{search ? 'V skenoch, dokumentoch aj tabuľkách' : 'Všetko zo SKENKO na jednom mieste'}</T>
+        <T style={{ color: C.mute, marginTop: 2 }}>{search ? 'V skenoch, dokumentoch, tabuľkách aj poznámkach' : 'Všetko zo SKENKO na jednom mieste'}</T>
       </View>
       <View style={st.search}>
         <Search size={18} color={C.mute} strokeWidth={2} />
@@ -81,7 +95,7 @@ export default function Files({ search }: { search?: boolean }) {
         )}
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ flexDirection: 'row', gap: 8, paddingHorizontal: 20, paddingBottom: 12 }}>
-        {[null, 'scan', 'text', 'sheets', 'slides', 'pdf'].map((k) => {
+        {[null, 'scan', 'text', 'sheets', 'slides', 'pdf', 'notes'].map((k) => {
           const on = f === k;
           const M = k ? MODULES[k as ModuleKey] : null;
           return (

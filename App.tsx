@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, BackHandler, Pressable, StyleSheet, View , AppState } from 'react-native';
+import { Alert, Animated, BackHandler, Pressable, StyleSheet, View , AppState } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as Clipboard from 'expo-clipboard';
 import { listenIncoming } from './src/incoming';
@@ -10,7 +10,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Folder, Home as HomeIc, LayoutGrid, Plus, ScanLine, Settings as SetIc } from 'lucide-react-native';
 import { C, F, UI, isDark, setUi } from './src/theme';
-import { installI18n } from './src/i18n';
+import { installI18n, tr } from './src/i18n';
 import { Busy, T } from './src/components/ui';
 import { CreateAction, CreateMenu, ModuleSwitcher, createIcons } from './src/components/modui';
 import { loadStore } from './src/store';
@@ -39,6 +39,8 @@ import PdfHome, { openPdfFlow } from './src/screens/PdfHome';
 import PdfEditor from './src/screens/PdfEditor';
 import Scanner from './src/screens/Scanner';
 import SheetsHome, { importSheet, newSheetFile } from './src/screens/SheetsHome';
+import { installCrashLog, shareCrashReport, takePendingFatal } from './src/crashlog';
+import { ErrorBoundary } from './src/components/ErrorBoundary';
 import NotesHome, { newNote } from './src/screens/NotesHome';
 import NoteEditor from './src/screens/NoteEditor';
 import { flushNotes, loadNotes } from './src/notes';
@@ -47,6 +49,7 @@ import { usePresenting } from './src/presenting';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 installI18n();
+installCrashLog();
 
 export default function App() {
   return (
@@ -119,7 +122,18 @@ function Root() {
     return () => sub.remove();
   }, []);
   useEffect(() => {
-    Promise.all([loadStore(), loadOffice(), loadNotes()]).finally(() => setReady(true));
+    Promise.all([loadStore(), loadOffice(), loadNotes()]).finally(() => {
+      setReady(true);
+      if (takePendingFatal())
+        setTimeout(
+          () =>
+            Alert.alert(tr('SKENKO sa minule neočakávane zavrelo'), tr('Popis chyby je uložený v telefóne. Ak ho pošleš autorovi, chybu rýchlejšie opraví.'), [
+              { text: tr('Nie') },
+              { text: tr('Poslať'), onPress: () => shareCrashReport().catch(() => {}) },
+            ]),
+          1500,
+        );
+    });
   }, []);
 
   // súbory otvorené z iných appiek (e-mail, WhatsApp, Súbory)
@@ -202,7 +216,9 @@ function Root() {
       <StatusBar style={topColor || isDark || showOnb ? 'light' : 'dark'} hidden={presenting} />
       {topColor && <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: topColor, zIndex: 2 }} />}
       <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: showTabs || fullBleed ? (fullBleed ? insets.bottom : 0) : insets.bottom, backgroundColor: C.bg }}>
-        {screen}
+        <ErrorBoundary resetKey={`${top.name}:${(top as any).id ?? ''}:${navState.tab}:${mod ?? ''}`} onReset={() => nav.module(null)}>
+          {screen}
+        </ErrorBoundary>
       </View>
       {showTabs && navState.tab === 'home' && mod !== 'notes' && (
         <Pressable onPress={() => nav.create(true)} style={({ pressed }) => [st.fab, { bottom: insets.bottom + 100 }, pressed && { transform: [{ scale: 0.94 }] }]}>

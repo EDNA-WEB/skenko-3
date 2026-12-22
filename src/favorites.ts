@@ -33,3 +33,14 @@ export function useFav() {
     () => snap,
   );
 }
+
+/** Znovu načíta obľúbené zo súboru (po obnove zálohy). */
+export function reloadFav() {
+  try {
+    fav = new Set(file.exists ? JSON.parse(file.textSync()) : []);
+  } catch {
+    fav = new Set();
+  }
+  snap = fav;
+  subs.forEach((f) => f());
+}

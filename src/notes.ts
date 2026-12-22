@@ -108,6 +108,21 @@ export function deleteNote(id: string) {
   persist(true);
 }
 
+export function duplicateNote(id: string) {
+  const n = getNote(id);
+  if (!n) return;
+  const blocks = n.blocks.map((b) => {
+    if (b.t !== 'audio' && b.t !== 'img') return { ...b, id: bid() };
+    try {
+      const ext = b.file.split('.').pop() || 'bin';
+      return { ...b, id: bid(), file: adoptMedia(mediaFile(b.file).uri, ext, false) };
+    } catch {
+      return { ...b, id: bid() };
+    }
+  });
+  createNote({ title: `${noteTitle(n)} (${tr('kópia')})`, blocks, label: n.label });
+}
+
 export function deleteAllNotes() {
   try {
     if (root.exists) root.delete();

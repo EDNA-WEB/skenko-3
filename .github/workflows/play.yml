@@ -1,0 +1,89 @@
+name: Google Play AAB
+
+# Balík .aab pre Google Play – spúšťa sa len ručne
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-aab
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Inštalácia balíčkov
+        run: npm ci
+
+      - name: Vygenerovanie Android projektu
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: 1
+          EXPO_OFFLINE: 1
+
+      - name: Podpisový kľúč (ak je nastavený v Secrets)
+        env:
+          KS_B64: ${{ secrets.SKENKO_KEYSTORE_B64 }}
+          KS_PW: ${{ secrets.SKENKO_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ]; then echo "::warning::Chýba SKENKO_KEYSTORE_B64 – APK bude podpísaná testovacím kľúčom"; exit 0; fi
+          echo "$KS_B64" | tr -d ' \r\n' | base64 -d > android/app/release.keystore
+          {
+            echo ""
+            echo "SKENKO_STORE_FILE=release.keystore"
+            echo "SKENKO_STORE_PASSWORD=$KS_PW"
+            echo "SKENKO_KEY_ALIAS=skenko"
+            echo "SKENKO_KEY_PASSWORD=$KS_PW"
+          } >> android/gradle.properties
+          python3 - <<'PY'
+          import re
+          p='android/app/build.gradle'; s=open(p).read()
+          s=s.replace("signingConfigs {", '''signingConfigs {
+                  release {
+                      storeFile file(project.findProperty('SKENKO_STORE_FILE'))
+                      storePassword project.findProperty('SKENKO_STORE_PASSWORD')
+                      keyAlias project.findProperty('SKENKO_KEY_ALIAS')
+                      keyPassword project.findProperty('SKENKO_KEY_PASSWORD')
+                  }''',1)
+          i=s.index("buildTypes {"); j=s.index("release {", i)
+          k=s.index("signingConfig signingConfigs.debug", j)
+          s=s[:k]+"signingConfig signingConfigs.release"+s[k+len("signingConfig signingConfigs.debug"):]
+          open(p,'w').write(s)
+          print("release signing on")
+          PY
+
+      - name: Zostavenie AAB
+        working-directory: android
+        run: |
+          sed -i 's/^reactNativeArchitectures=.*/reactNativeArchitectures=armeabi-v7a,arm64-v8a/' gradle.properties
+          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g/' gradle.properties
+          # každé nahratie do Google Play potrebuje vyššie číslo verzie
+          VC=$((100 + ${{ github.run_number }}))
+          sed -i -E "s/versionCode [0-9]+/versionCode $VC/" app/build.gradle
+          grep -n "versionCode" app/build.gradle
+          ./gradlew bundleRelease --no-daemon
+
+      - name: Uloženie AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: SKENKO-3-google-play
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 30

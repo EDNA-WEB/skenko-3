@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { newNote } from './NotesHome';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Note, deleteNote, duplicateNote, fmtDur, noteStats, noteText, noteTitle, patchNote, useNotes } from '../notes';
+import { Alert, Share, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Search, ScanLine, Settings, Star, MoreVertical, ArrowDownUp, Lock, Smartphone, FolderPlus, FolderX, Share2, Pencil, Trash2, Copy } from 'lucide-react-native';
 import { C, F, isDark } from '../theme';
 import { ActionSheet, Empty, PromptModal, SheetItem, T } from '../components/ui';
@@ -14,7 +15,7 @@ import { openIncoming } from '../incoming';
 import { duplicateDoc } from '../pdf';
 import { tr } from '../i18n';
 
-type Item = { key: string; k: BrandKey; name: string; t: number; meta: string; open: () => void; doc?: Doc; off?: OfficeFile };
+type Item = { key: string; k: BrandKey; name: string; t: number; meta: string; open: () => void; doc?: Doc; off?: OfficeFile; note?: Note };
 
 const plural = (n: number, one: string, few: string, many: string) => (n === 1 ? `1 ${one}` : n >= 2 && n <= 4 ? `${n} ${few}` : `${n} ${many}`);
 
@@ -32,6 +33,7 @@ function dayGroup(t: number) {
 export default function Home() {
   const docs = useStore();
   const office = useOffice();
+  const notes = useNotes();
   const fav = useFav();
   const folders = useFolders();
   const [tab, setTab] = useState<0 | 1 | 2>(0);
@@ -60,8 +62,23 @@ export default function Home() {
           open: () => nav.push(officeRoute(f.kind, f.id)),
           off: f,
         })),
+        ...notes.map((n) => {
+          const ns = noteStats(n);
+          return {
+            key: 'n:' + n.id,
+            k: 'notes' as BrandKey,
+            name: noteTitle(n),
+            t: n.updated,
+            meta: [formatDate(n.updated), 'poznámka', ns.tasks ? `${ns.done}/${ns.tasks} úloh` : '', ns.audio ? `🎙 ${fmtDur(ns.audioDur)}` : ''].filter(Boolean).join(' · '),
+            open: () => {
+              nav.module('notes');
+              nav.push({ name: 'noteEditor', id: n.id });
+            },
+            note: n,
+          };
+        }),
       ].sort((a, b) => (asc ? a.t - b.t : b.t - a.t)),
-    [docs, office, asc],
+    [docs, office, notes, asc],
   );
 
   const list = tab === 2 ? items.filter((i) => fav.has(i.key)) : items;
@@ -70,11 +87,12 @@ export default function Home() {
   const menuItems = (i: Item): SheetItem[] => [
     { label: isFav(i.key) ? 'Odobrať z obľúbených' : 'Pridaj do obľúbených', icon: <Star size={20} color={C.ink} />, onPress: () => toggleFav(i.key) },
     ...(i.doc ? [{ label: 'Zdieľať', icon: <Share2 size={20} color={C.ink} />, onPress: () => sharePdf(i.doc!) }] : []),
+    ...(i.note ? [{ label: 'Zdieľať', icon: <Share2 size={20} color={C.ink} />, onPress: () => Share.share({ message: noteText(i.note!) }) }] : []),
     { label: 'Premenovať', icon: <Pencil size={20} color={C.ink} />, onPress: () => setRename(i) },
     {
       label: 'Vytvoriť kópiu',
       icon: <Copy size={20} color={C.ink} />,
-      onPress: () => (i.doc ? withBusy('Kopírujem…', () => duplicateDoc(i.doc!.id, tr(`${i.name} (kópia)`))) : duplicateOffice(i.off!.id)),
+      onPress: () => (i.doc ? withBusy('Kopírujem…', () => duplicateDoc(i.doc!.id, tr(`${i.name} (kópia)`))) : i.note ? duplicateNote(i.note.id) : duplicateOffice(i.off!.id)),
     },
     {
       label: 'Zmazať',
@@ -83,7 +101,7 @@ export default function Home() {
       onPress: () =>
         Alert.alert(`Zmazať „${i.name}“?`, 'Dokument sa natrvalo odstráni.', [
           { text: 'Nie' },
-          { text: 'Zmazať', style: 'destructive', onPress: () => (i.doc ? deleteDoc(i.doc.id) : deleteOffice(i.off!.id)) },
+          { text: 'Zmazať', style: 'destructive', onPress: () => (i.doc ? deleteDoc(i.doc.id) : i.note ? deleteNote(i.note.id) : deleteOffice(i.off!.id)) },
         ]),
     },
   ];
@@ -245,7 +263,7 @@ export default function Home() {
         onCancel={() => setRename(null)}
         onOk={(v) => {
           const n = v.trim();
-          if (rename && n) rename.doc ? patchDoc(rename.doc.id, { name: n }) : renameOffice(rename.off!.id, n);
+          if (rename && n) rename.doc ? patchDoc(rename.doc.id, { name: n }) : rename.note ? patchNote(rename.note.id, { title: n }) : renameOffice(rename.off!.id, n);
           setRename(null);
         }}
       />

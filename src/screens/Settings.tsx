@@ -3,18 +3,23 @@ import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-na
 import { BrandIcon } from '../brand/Logo';
 import Constants from 'expo-constants';
 import { C, F, UI, setUi } from '../theme';
-import { isEN, tr } from '../i18n';
+import { LOCALE, isEN, tr } from '../i18n';
 import { reloadAppAsync } from 'expo';
 import { T } from '../components/ui';
 import { deleteAll, formatSize, setSettings, useSettings, useStore } from '../store';
 import { deleteAllOffice, useOffice } from '../files';
-import { deleteAllNotes } from '../notes';
+import { deleteAllNotes, useNotes } from '../notes';
+import { createBackup, pickBackup, restoreBackup, shareBackup } from '../backup';
+import { clearCrashes, getCrashes, logError, shareCrashReport } from '../crashlog';
 
 const PRIVACY_EN = `SKENKO 3 requires no sign-up, collects no personal data and contains no ads or tracking.
 
-• Scans, PDFs, documents and spreadsheets are stored only on your phone.
+• Scans, PDFs, documents, spreadsheets, presentations and notes are stored only on your phone.
 • Text recognition runs right on your phone (Google ML Kit); images are not sent anywhere.
-• The camera is only used for scanning when you start it.
+• The camera is only used when you start scanning or take a photo.
+• The microphone is only used while you record or dictate a note. Dictation uses your phone's speech recognition service (usually Google), which may process speech online if no offline language pack is installed.
+• Backups are created only when you ask for one, and you decide where to save them.
+• Error reports stay on your phone until you send them yourself.
 • A file leaves your phone only when you share or print it yourself.
 • Uninstalling the app deletes all its files.
 
@@ -23,9 +28,12 @@ Developed by Matúš Bereš`;
 
 const PRIVACY = `SKENKO 3 nevyžaduje registráciu, nezbiera žiadne osobné údaje a neobsahuje reklamy ani sledovanie.
 
-• Skeny, PDF, dokumenty a tabuľky sa ukladajú iba v pamäti tvojho telefónu.
+• Skeny, PDF, dokumenty, tabuľky, prezentácie a poznámky sa ukladajú iba v pamäti tvojho telefónu.
 • Rozpoznávanie textu prebieha priamo v telefóne (Google ML Kit), obrázky sa nikam neodosielajú.
-• Fotoaparát sa používa len na skenovanie, keď ho sám spustíš.
+• Fotoaparát sa používa len pri skenovaní alebo fotení, keď ho sám spustíš.
+• Mikrofón sa používa len počas nahrávania alebo diktovania poznámky. Diktovanie využíva rozpoznávanie reči v telefóne (zvyčajne od Google), ktoré môže reč spracovať online, ak nemáš stiahnutý offline jazykový balík.
+• Záloha vznikne iba vtedy, keď o ňu požiadaš, a sám rozhodneš, kam ju uložíš.
+• Popis chýb ostáva v telefóne, kým ho sám nepošleš.
 • Súbor opustí telefón iba vtedy, keď ho sám zdieľaš alebo vytlačíš.
 • Odinštalovaním appky sa všetky jej súbory zmažú.
 
@@ -36,7 +44,55 @@ export default function Settings() {
   const s = useSettings();
   const docs = useStore();
   const office = useOffice();
+  const notes = useNotes();
   const total = docs.reduce((a, d) => a + d.size, 0) + office.reduce((a, f) => a + f.size, 0);
+  const [busy, setBusy] = React.useState<string | null>(null);
+  const [crashN, setCrashN] = React.useState(getCrashes().length);
+
+  const doBackup = async () => {
+    try {
+      setBusy(tr('Pripravujem zálohu…'));
+      const r = await createBackup((d, t) => setBusy(`${tr('Pripravujem zálohu…')} ${t ? Math.round((d / t) * 100) : 100} %`));
+      setBusy(null);
+      await shareBackup(r.file);
+    } catch (e: any) {
+      setBusy(null);
+      logError(e, { where: 'záloha' });
+      Alert.alert(tr('Záloha sa nepodarila'), e?.message ?? String(e));
+    }
+  };
+  const doRestore = async () => {
+    try {
+      const p = await pickBackup();
+      if (!p) return;
+      const when = new Date(p.man.created).toLocaleString(LOCALE);
+      Alert.alert(
+        tr('Obnoviť zo zálohy?'),
+        `${tr('Záloha z')} ${when}\n${p.man.docs} ${tr('skenov a PDF')} · ${p.man.office} ${tr('dokumentov, tabuliek a prezentácií')} · ${p.man.notes} ${tr('poznámok')} · ${formatSize(p.man.bytes)}\n\n${tr('Všetky súčasné súbory v SKENKO sa nahradia obsahom zálohy.')}`,
+        [
+          { text: tr('Nie') },
+          {
+            text: tr('Obnoviť'),
+            style: 'destructive',
+            onPress: async () => {
+              try {
+                setBusy(tr('Obnovujem…'));
+                await restoreBackup(p.file, p.man, (d, t) => setBusy(`${tr('Obnovujem…')} ${Math.round((d / t) * 100)} %`));
+                setBusy(null);
+                Alert.alert(tr('Hotovo'), tr('Záloha je obnovená. Appka sa teraz reštartuje.'), [{ text: 'OK', onPress: () => reloadAppAsync().catch(() => {}) }]);
+              } catch (e: any) {
+                setBusy(null);
+                logError(e, { where: 'obnova' });
+                Alert.alert(tr('Obnova sa nepodarila'), `${e?.message ?? String(e)}\n\n${tr('Tvoje súčasné súbory ostali bez zmeny.')}`);
+              }
+            },
+          },
+        ],
+      );
+    } catch (e: any) {
+      Alert.alert(tr('Záloha'), e?.message ?? String(e));
+    }
+  };
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: 130 }}>
       <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 6 }}>
@@ -77,10 +133,10 @@ export default function Settings() {
       />
 
       <T style={st.lab}>Úložisko</T>
-      <Row t="Dokumenty v telefóne" s={`${docs.filter((d) => d.kind === 'scan').length} skenov · ${docs.filter((d) => d.kind !== 'scan').length} PDF · ${office.filter((f) => f.kind === 'text').length} dokumentov · ${office.filter((f) => f.kind === 'sheets').length} tabuliek · ${formatSize(total)}`} />
+      <Row t="Dokumenty v telefóne" s={`${docs.filter((d) => d.kind === 'scan').length} skenov · ${docs.filter((d) => d.kind !== 'scan').length} PDF · ${office.filter((f) => f.kind === 'text').length} dokumentov · ${office.filter((f) => f.kind === 'sheets').length} tabuliek · ${office.filter((f) => f.kind === 'slides').length} prezentácií · ${notes.length} poznámok · ${formatSize(total)}`} />
       <Pressable
         onPress={() =>
-          Alert.alert('Zmazať všetky súbory?', 'Zmažú sa skeny, dokumenty aj tabuľky. Táto akcia sa nedá vrátiť.', [
+          Alert.alert('Zmazať všetky súbory?', 'Zmažú sa skeny, dokumenty, tabuľky, prezentácie aj poznámky. Táto akcia sa nedá vrátiť.', [
             { text: 'Nie' },
             { text: 'Zmazať všetko', style: 'destructive', onPress: () => { deleteAll(); deleteAllOffice(); deleteAllNotes(); } },
           ])
@@ -88,6 +144,30 @@ export default function Settings() {
       >
         <Row t="Zmazať všetky súbory" danger />
       </Pressable>
+
+      <T style={st.lab}>Záloha</T>
+      <Pressable onPress={doBackup} disabled={!!busy}>
+        <Row t="Zálohovať všetko" s="Všetky súbory a poznámky do jedného súboru – ulož si ho na Google Disk, do počítača alebo pošli e-mailom." />
+      </Pressable>
+      <Pressable onPress={doRestore} disabled={!!busy}>
+        <Row t="Obnoviť zo zálohy" s="Napr. v novom telefóne – vyber súbor .skenko." />
+      </Pressable>
+      {!!busy && <T style={{ paddingHorizontal: 20, paddingTop: 6, color: C.mute, fontFamily: F.sb }}>{busy}</T>}
+
+      <T style={st.lab}>Pomoc</T>
+      <Pressable onPress={() => shareCrashReport().catch(() => {})}>
+        <Row t="Poslať popis chýb" s={crashN ? `${tr('Zaznamenané chyby')}: ${crashN}. ${tr('Pošli ich autorovi, aby ich mohol opraviť.')}` : 'Zatiaľ žiadne zaznamenané chyby.'} />
+      </Pressable>
+      {crashN > 0 && (
+        <Pressable
+          onPress={() => {
+            clearCrashes();
+            setCrashN(0);
+          }}
+        >
+          <Row t="Vymazať záznam chýb" />
+        </Pressable>
+      )}
 
       <T style={st.lab}>O aplikácii</T>
       <Pressable onPress={() => Alert.alert('Ochrana súkromia', isEN ? PRIVACY_EN : PRIVACY)}>
@@ -113,7 +193,7 @@ export default function Settings() {
         </T>
         <T style={{ color: C.mute, marginTop: 14, fontFamily: F.sb }}>Developed by Matúš Bereš</T>
         <T style={{ color: C.mute, marginTop: 6, fontSize: 12, textAlign: 'center' }}>
-          Scan · Text · Sheets · PDF{'\n'}Bez registrácie a bez reklám. Všetko ostáva iba v tvojom telefóne.
+          Scan · Text · Sheets · Slides · PDF · Notes{'\n'}Bez registrácie a bez reklám. Všetko ostáva iba v tvojom telefóne.
         </T>
       </View>
     </ScrollView>
