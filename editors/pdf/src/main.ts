@@ -1,3 +1,4 @@
+import { toolIcon } from '../../shared/toolIcons';
 import { setLang, tr } from '../../shared/i18n';
 import './style.css';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -165,8 +166,8 @@ const TOOLS: { k: Tool; l: string; i: string }[] = [
 const RECT_TOOLS = ['erase', 'mosaic', 'retext'];
 function renderBar() {
   $('bar').innerHTML =
-    TOOLS.map((t) => `<button data-t="${t.k}" class="${tool === t.k ? 'on' : ''}"><span class="ic">${I(t.i, 21, 2)}</span>${t.l}</button>`).join('') +
-    `<button data-t="pages"><span class="ic">${I('layers', 21, 2)}</span>Strany</button>`;
+    TOOLS.map((t) => `<button data-t="${t.k}" class="${tool === t.k ? 'on' : ''}"><span class="ic">${toolIcon(t.k!, 24) || I(t.i, 21, 2)}</span>${t.l}</button>`).join('') +
+    `<button data-t="pages"><span class="ic">${toolIcon('pages', 24)}</span>Strany</button>`;
 }
 $('bar').addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null;

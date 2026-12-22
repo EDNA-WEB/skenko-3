@@ -1,3 +1,4 @@
+import { tileIcon, toolIcon } from '../../shared/toolIcons';
 import { setLang, tr as trUi } from '../../shared/i18n';
 import { askText, confirmBox, setDialogAccent } from '../../shared/dialog';
 setDialogAccent('#1D8A4C');
@@ -1057,7 +1058,7 @@ function renderTabs() {
   $('#tabs').innerHTML = TABS.map(([k, l]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('') + `<button class="tg" data-a="collapse">${I(document.body.classList.contains('collapsed') ? 'up' : 'chev', 20, 2.2, '#6b7079')}</button>`;
 }
 const rb = (a: string, inner: string, extra = '') => `<button class="rb" data-a="${a}" ${extra}>${inner}</button>`;
-const vi = (a: string, ic: string, l: string, cls = '', extra = '') => `<button class="vi ${cls}" data-a="${a}" ${extra}><span class="ic">${I(ic, 22, 1.8)}</span>${l}</button>`;
+const vi = (a: string, ic: string, l: string, cls = '', extra = '') => `<button class="vi ${cls}" data-a="${a}" ${extra}><span class="ic">${tileIcon(ic, I(ic, 22, 1.8))}</span>${l}</button>`;
 function homeBody() {
   const s = curStyle();
   const nfl = NUMFMTS.find(([k]) => k === (s.nf ?? 'general'))?.[1] ?? 'Všeobecné';
@@ -1086,7 +1087,7 @@ function homeBody() {
 }
 function insertBody() {
   return `<div class="sec">Grafy – z označenej oblasti</div>
-<div class="ctypes">${[['bar', 'chart', 'Stĺpcový'], ['line', 'line', 'Čiarový'], ['pie', 'pie', 'Koláčový'], ['area', 'area', 'Plošný'], ['scatter', 'scatter', 'Bodový'], ['combo', 'combo', 'Kombinovaný'], ['doughnut', 'donut', 'Prstencový']].map(([k, ic, l]) => `<button data-a="chart" data-v="${k}">${I(ic, 24, 1.8)}${l}</button>`).join('')}</div>
+<div class="ctypes">${[['bar', 'chart', 'Stĺpcový'], ['line', 'line', 'Čiarový'], ['pie', 'pie', 'Koláčový'], ['area', 'area', 'Plošný'], ['scatter', 'scatter', 'Bodový'], ['combo', 'combo', 'Kombinovaný'], ['doughnut', 'donut', 'Prstencový']].map(([k, ic, l]) => `<button data-a="chart" data-v="${k}">${toolIcon(({ chart: 'chCol', line: 'chLine', pie: 'chPie', area: 'chArea', scatter: 'chScatter', combo: 'chCombo', donut: 'chDonut' } as Record<string, string>)[ic], 28) || I(ic, 24, 1.8)}${l}</button>`).join('')}</div>
 <div class="sec">Ďalšie</div><div class="vg">${vi('funcLib', 'fx', 'Funkcia', 'y')}${vi('note', 'comment', 'Komentár')}${vi('validation', 'valid', 'Rozbaľovací zoznam')}${vi('insertDate', 'cal', 'Dnešný dátum')}${vi('addSheet', 'sheetAdd', 'Nový hárok')}${vi('symbols', 'omega', 'Symbol')}</div>`;
 }
 function formulasBody() {

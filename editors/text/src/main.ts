@@ -1,3 +1,4 @@
+import { tileIcon, toolIcon } from '../../shared/toolIcons';
 import { cleanWordHtml } from './pasteWord';
 import { setLang, tr } from '../../shared/i18n';
 import { askText } from '../../shared/dialog';
@@ -314,7 +315,7 @@ function homeBody() {
     .join('')}
 </div><div class="glab">Štýly</div></div>`;
 }
-const vi = (a: string, ic: string, l: string, cls = '') => `<button class="vi ${cls}" data-a="${a}"><span class="ic">${I(ic, 22, 1.8)}</span>${l}</button>`;
+const vi = (a: string, ic: string, l: string, cls = '') => `<button class="vi ${cls}" data-a="${a}"><span class="ic">${tileIcon(ic, I(ic, 22, 1.8))}</span>${l}</button>`;
 function insertBody() {
   let g = '';
   for (let r = 0; r < 6; r++) for (let c = 0; c < 8; c++) g += `<i data-r="${r}" data-c="${c}" class="${r < 3 && c < 3 ? 'on' : ''}"></i>`;

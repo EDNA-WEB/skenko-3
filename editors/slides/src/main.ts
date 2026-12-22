@@ -1,3 +1,4 @@
+import { tileIcon, toolIcon } from '../../shared/toolIcons';
 // SKENKO Slides – editor prezentácií (WebView v appke).
 import '../../text/src/style.css';
 import './style.css';
@@ -59,7 +60,7 @@ function renderTabs() {
     `<button class="tg" data-a="collapse">${I(document.body.classList.contains('collapsed') ? 'up' : 'chev', 20, 2.2, '#6b7079')}</button>`;
 }
 const rb = (a: string, inner: string, extra = '') => `<button class="rb" data-a="${a}" ${extra}>${inner}</button>`;
-const vi = (a: string, ic: string, l: string, cls = '', extra = '') => `<button class="vi ${cls}" data-a="${a}" ${extra}><span class="ic">${I(ic, 22, 1.8)}</span>${l}</button>`;
+const vi = (a: string, ic: string, l: string, cls = '', extra = '') => `<button class="vi ${cls}" data-a="${a}" ${extra}><span class="ic">${tileIcon(ic, I(ic, 22, 1.8))}</span>${l}</button>`;
 
 function txState() {
   const e = selEl();
@@ -632,7 +633,7 @@ function chartSheet(apply: (k: ChartData['kind']) => void, cur?: string) {
     ['pie', 'Koláčový', '<path d="M21 12A9 9 0 1 1 12 3v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>'],
     ['donut', 'Prstencový', '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>'],
   ];
-  openSheet('Typ grafu', `<div class="tr" style="grid-template-columns:repeat(3,1fr)">${kinds.map(([k, l, p]) => `<button data-k="${k}" class="${cur === k ? 'on' : ''}"><span class="ic">${svgI(p)}</span>${l}</button>`).join('')}</div>`, (b) =>
+  openSheet('Typ grafu', `<div class="tr" style="grid-template-columns:repeat(3,1fr)">${kinds.map(([k, l, p]) => `<button data-k="${k}" class="${cur === k ? 'on' : ''}"><span class="ic">${toolIcon(({ col: 'chCol', bar: 'chBar', line: 'chLine', area: 'chArea', pie: 'chPie', donut: 'chDonut' } as Record<string, string>)[k], 32) || svgI(p)}</span>${l}</button>`).join('')}</div>`, (b) =>
     b.querySelectorAll<HTMLElement>('[data-k]').forEach((x) => (x.onclick = () => { closeSheet(); apply(x.dataset.k as ChartData['kind']); })),
   );
 }
