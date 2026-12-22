@@ -1,13 +1,17 @@
 // Zostaví webové editory a vloží ich do appky ako reťazce (spustiť: node tools/build-editors.mjs)
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
-for (const [dir, out] of [['editors/text', 'src/web/textEditorHtml.ts'], ['editors/sheets', 'src/web/sheetsEditorHtml.ts'], ['editors/pdf', 'src/web/pdfEditorHtml.ts']]) {
+// Editory sa ukladajú ako komprimované súbory v APK (assets/editors), nie ako text v kóde – menšia appka, rýchlejší štart.
+fs.mkdirSync('assets/editors', { recursive: true });
+for (const name of ['text', 'sheets', 'pdf']) {
+  const dir = `editors/${name}`;
   if (!fs.existsSync(dir)) continue;
   execSync('npx vite build', { cwd: dir, stdio: 'inherit' });
   const html = fs.readFileSync(`${dir}/dist/index.html`, 'utf8');
-  fs.writeFileSync(out, `// VYGENEROVANÉ – neupravovať ručne (tools/build-editors.mjs)\nexport default ${JSON.stringify(html)};\n`);
-  console.log(out, (html.length / 1024).toFixed(0) + ' kB');
+  fs.writeFileSync(`assets/editors/${name}.html`, html);
+  console.log(`assets/editors/${name}.html`, (html.length / 1024).toFixed(0) + ' kB');
 }
+fs.writeFileSync('src/web/editors.ts', `// VYGENEROVANÉ – zoznam webových editorov\nexport const EDITORS = {\n  text: require('../../assets/editors/text.html'),\n  sheets: require('../../assets/editors/sheets.html'),\n  pdf: require('../../assets/editors/pdf.html'),\n};\n`);
 const fonts = fs.readdirSync('assets/docfonts').filter((f) => f.endsWith('.ttf')).sort();
 fs.writeFileSync('src/web/docFonts.ts', `// VYGENEROVANÉ – zoznam písiem pre SKENKO Text\nexport const DOC_FONTS: Record<string, number> = {\n${fonts.map((f) => `  '${f}': require('../../assets/docfonts/${f}'),`).join('\n')}\n};\n`);
 console.log('fonts', fonts.length);

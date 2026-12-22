@@ -10,8 +10,7 @@ import { File, Paths } from 'expo-file-system';
 import { PDFDocument, degrees, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { Asset } from 'expo-asset';
-import textHtml from '../web/textEditorHtml';
-import sheetsHtml from '../web/sheetsEditorHtml';
+import { editorHtml } from '../editorHtml';
 import { ensureDocFonts, embeddedFontCss } from '../docfonts';
 import { getOfficeFile, readContent, renameOffice, writeContent } from '../files';
 import { getDocs } from '../store';
@@ -21,16 +20,19 @@ import { ActionSheet, SheetItem } from '../components/ui';
 import { C } from '../theme';
 
 export default function TextEditor({ id, kind = 'text' }: { id: string; kind?: 'text' | 'sheets' }) {
-  const html = kind === 'sheets' ? sheetsHtml : textHtml;
   const web = useRef<any>(null);
   const [base, setBase] = useState<string | null>(null);
+  const [html, setHtml] = useState<string | null>(null);
   const [scanPick, setScanPick] = useState<SheetItem[] | null>(null);
 
   useEffect(() => {
     ensureDocFonts()
       .then(setBase)
       .catch(() => setBase(''));
-  }, []);
+    editorHtml(kind)
+      .then(setHtml)
+      .catch((e) => Alert.alert('Editor sa nepodarilo otvoriť', String(e?.message ?? e)));
+  }, [kind]);
 
   const send = (m: any) => web.current?.injectJavaScript(`window.__skenko && window.__skenko(${JSON.stringify(m)}); true;`);
 
@@ -146,7 +148,7 @@ export default function TextEditor({ id, kind = 'text' }: { id: string; kind?: '
     );
   }
 
-  if (base === null)
+  if (base === null || html === null)
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EEF0F3' }}>
         <ActivityIndicator size="large" color={C.ink} />

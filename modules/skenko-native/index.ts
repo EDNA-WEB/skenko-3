@@ -14,3 +14,7 @@ export function recognize(uri: string): Promise<OcrResult> {
 export function isAvailable(): Promise<boolean> {
   return Native.isAvailable();
 }
+/** Stiahne model na rozpoznávanie textu cez Služby Google Play vopred (raz, na pozadí). */
+export function prefetchOcr(): Promise<boolean> {
+  return Native.prefetchOcr();
+}

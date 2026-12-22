@@ -5,7 +5,7 @@ const WebView: any = RNWebView;
 import * as Print from 'expo-print';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import html from '../web/pdfEditorHtml';
+import { editorHtml } from '../editorHtml';
 import { ensureDocFonts } from '../docfonts';
 import { getDoc, patchDoc, pdfFile } from '../store';
 import { replacePdf } from '../pdf';
@@ -16,6 +16,7 @@ import { PromptModal } from '../components/ui';
 export default function PdfEditor({ id, tool }: { id: string; tool?: string }) {
   const web = useRef<any>(null);
   const [base, setBase] = useState<string | null>(null);
+  const [html, setHtml] = useState<string | null>(null);
   const [rename, setRename] = useState<string | null>(null);
   const leaving = useRef(false);
 
@@ -23,6 +24,9 @@ export default function PdfEditor({ id, tool }: { id: string; tool?: string }) {
     ensureDocFonts()
       .then(setBase)
       .catch(() => setBase(''));
+    editorHtml('pdf')
+      .then(setHtml)
+      .catch((e) => Alert.alert('PDF editor sa nepodarilo otvoriť', String(e?.message ?? e)));
   }, []);
 
   // systémové „späť“: najprv uložiť úpravy
@@ -99,7 +103,7 @@ export default function PdfEditor({ id, tool }: { id: string; tool?: string }) {
     send({ type: 'image', dataUrl: `data:image/jpeg;base64,${out.base64}`, w: out.width, h: out.height });
   }
 
-  if (base === null)
+  if (base === null || html === null)
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EEF0F3' }}>
         <ActivityIndicator color="#E5383B" />
