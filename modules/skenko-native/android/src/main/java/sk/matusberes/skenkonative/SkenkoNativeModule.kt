@@ -59,6 +59,21 @@ class SkenkoNativeModule : Module() {
       ?: appContext.currentActivity?.applicationContext
       ?: throw IllegalStateException("Kontext appky nie je dostupný")
 
+  /** Modely zo Služieb Google Play sa môžu ešte sťahovať – skúšaj znova, kým nie sú pripravené. */
+  private fun <T> retryWhileDownloading(timeoutSec: Long, block: () -> T): T {
+    val end = System.currentTimeMillis() + timeoutSec * 1000
+    while (true) {
+      try {
+        return block()
+      } catch (e: Exception) {
+        val msg = (e.cause?.message ?: e.message ?: "").lowercase()
+        val waiting = msg.contains("download") || msg.contains("module") || msg.contains("unavailable")
+        if (!waiting || System.currentTimeMillis() > end) throw e
+        Thread.sleep(1500)
+      }
+    }
+  }
+
   private fun loadBitmap(uri: String, maxSide: Int): Bitmap {
     val path = Uri.parse(uri).path ?: uri
     val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -75,9 +90,8 @@ class SkenkoNativeModule : Module() {
   private fun idPhoto(uri: String, wMm: Double, hMm: Double, bg: String, headRatio: Double): Map<String, Any> {
     val src = loadBitmap(uri, 1800)
     val image = InputImage.fromBitmap(src, 0)
-    val faces = Tasks.await(
-      FaceDetection.getClient(FaceDetectorOptions.Builder().setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE).build()).process(image)
-    )
+    val detector = FaceDetection.getClient(FaceDetectorOptions.Builder().setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE).build())
+    val faces = retryWhileDownloading(90) { Tasks.await(detector.process(image), 30, TimeUnit.SECONDS) }
     if (faces.isEmpty()) throw IllegalStateException("Na fotke som nenašiel tvár. Odfoť sa spredu, s rovnomerným svetlom.")
     val face = faces.maxByOrNull { it.boundingBox.width() * it.boundingBox.height() }!!
     val bgColor = Color.parseColor(bg)
@@ -138,7 +152,8 @@ class SkenkoNativeModule : Module() {
 
     AsyncFunction("identifyLanguage") { text: String ->
       try {
-        Tasks.await(LanguageIdentification.getClient().identifyLanguage(text), 20, TimeUnit.SECONDS)
+        val client = LanguageIdentification.getClient()
+        retryWhileDownloading(60) { Tasks.await(client.identifyLanguage(text), 20, TimeUnit.SECONDS) }
       } catch (e: Exception) {
         "und"
       }
