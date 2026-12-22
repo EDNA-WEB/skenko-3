@@ -3,6 +3,20 @@
 // (texty, title, placeholder, hlásenia) a sleduje ho aj pri každej zmene. Obsah dokumentu sa neprekladá.
 
 const EN: Record<string, string> = {
+  'Pečiatka': 'Stamp',
+  'Guma': 'Eraser',
+  'Mozaika': 'Mosaic',
+  'Upraviť text': 'Edit text',
+  'Vodotlač': 'Watermark',
+  'Bez vodotlače': 'No watermark',
+  'Tabuľa': 'Whiteboard',
+  'Bez pera': 'No pen',
+  'Potiahni rohy okolo otázky, ktorú chceš uložiť': 'Drag the corners around the question you want to save',
+  'Vyber fotku pečiatky – biele pozadie sa odstráni samo': 'Pick a photo of the stamp – the white background is removed automatically',
+  'Potiahni prstom cez miesto, ktoré chceš vymazať': 'Drag your finger over the spot you want to erase',
+  'Potiahni prstom cez údaje, ktoré chceš skryť': 'Drag your finger over the details you want to hide',
+  'Potiahni prstom cez text, ktorý chceš prepísať': 'Drag your finger over the text you want to rewrite',
+  'Na hárku som nenašiel štyri čierne štvorčeky v rohoch. Odfoť celý hárok.': 'I could not find the four black corner squares on the sheet. Photograph the whole sheet.',
   // ---- spoločné ----
   'Dokument': 'Document', 'Tabuľka': 'Spreadsheet', 'Domov': 'Home', 'Vložiť': 'Insert', 'Zobraziť': 'View', 'Zobrazenie': 'View',
   'Hotovo': 'Done', 'Uložené': 'Saved', 'Ukladám…': 'Saving…', 'Uložiť': 'Save', 'Zrušiť': 'Cancel', 'Zmazať': 'Delete', 'Vymazať': 'Clear',
@@ -169,6 +183,7 @@ const PATTERNS: [RegExp, (...m: string[]) => string][] = [
   [/^Chyba pri vytváraní \.docx: (.*)$/s, (x) => `Error creating .docx: ${x}`],
   [/^(.*) cm všade$/, (x) => `${x} cm all round`],
   [/^(.*) cm zľava\/sprava$/, (x) => `${x} cm left/right`],
+  [/^Hárok (\d+): ([\s\S]*)$/, (n, x) => `Sheet ${n}: ${tr(x)}`],
   [/^Dokument (\d+)$/, (n) => `Document ${n}`],
   [/^Tabuľka (\d+)$/, (n) => `Spreadsheet ${n}`],
   [/^Hárok(\d+)$/, (n) => `Sheet${n}`],

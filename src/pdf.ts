@@ -329,3 +329,58 @@ export async function mergeNew(files: { uri: string; name: string }[]) {
   patchDoc(first.id, { name: `Spojené PDF (${files.length})` });
   return getDoc(first.id)!;
 }
+
+// ---------- pomocné funkcie pre nástroje skenovania ----------
+const fontCache: Record<string, Uint8Array> = {};
+/** Písmo Carlito (s diakritikou) pre PDF, ktoré vytvára appka. */
+export async function docFont(pdf: PDFDocument, bold = false): Promise<PDFFont> {
+  const k = bold ? 'Carlito-Bold.ttf' : 'Carlito-Regular.ttf';
+  if (!fontCache[k]) {
+    const { DOC_FONTS } = require('./web/docFonts');
+    const asset = Asset.fromModule(DOC_FONTS[k]);
+    await asset.downloadAsync();
+    fontCache[k] = await new File(asset.localUri ?? asset.uri).bytes();
+  }
+  pdf.registerFontkit(fontkit);
+  return pdf.embedFont(fontCache[k], { subset: false });
+}
+
+/** Uloží hotové PDF (bajty) do SKENKO ako nový dokument. */
+export async function createFromPdfBytes(bytes: Uint8Array, name: string) {
+  const tmp = new File(Paths.cache, `skenko-${Date.now()}.pdf`);
+  tmp.create();
+  tmp.write(bytes);
+  try {
+    return await importPdf(tmp.uri, name);
+  } finally {
+    try {
+      tmp.delete();
+    } catch {}
+  }
+}
+
+/** Doklad: predná a zadná strana v skutočnej veľkosti (85,6 × 54 mm) na jednej A4. */
+export async function idCardPdf(images: string[], name: string) {
+  const pdf = await PDFDocument.create();
+  pdf.setTitle(name);
+  pdf.setCreator('SKENKO 3 – Developed by Matúš Bereš');
+  const mm = 72 / 25.4;
+  const page = pdf.addPage([A4W, 841.89]);
+  const cw = 85.6 * mm,
+    ch = 54 * mm;
+  let y = 841.89 - 30 * mm - ch;
+  for (const src of images.slice(0, 2)) {
+    const n = await normalizeImage(src);
+    const img = await pdf.embedJpg(await readBytes(n.uri));
+    // doklad na šírku – otoč, ak je fotka na výšku
+    const landscape = n.w >= n.h;
+    const x = (A4W - cw) / 2;
+    if (landscape) page.drawImage(img, { x, y, width: cw, height: ch });
+    else page.drawImage(img, { x, y: y + ch, width: ch, height: cw, rotate: degrees(-90) });
+    y -= ch + 20 * mm;
+    try {
+      new File(n.uri).delete();
+    } catch {}
+  }
+  return createFromPdfBytes(await pdf.save(), name);
+}

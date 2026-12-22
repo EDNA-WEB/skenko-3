@@ -9,7 +9,7 @@ import { Doc, getSettings } from './store';
 
 import { ModuleKey } from './modules';
 
-export type Tab = 'home' | 'files' | 'search' | 'tools' | 'settings';
+export type Tab = 'home' | 'files' | 'search' | 'scan' | 'tools' | 'settings';
 export type Route =
   | { name: 'tabs' }
   | { name: 'editor'; id: string }
@@ -19,7 +19,10 @@ export type Route =
   | { name: 'textEditor'; id: string; then?: 'pdf' }
   | { name: 'sheetEditor'; id: string; then?: 'pdf' }
   | { name: 'pdfEditor'; id: string; tool?: string }
-  | { name: 'scanner' };
+  | { name: 'scanner' }
+  | { name: 'ocrResult' }
+  | { name: 'testScan' }
+  | { name: 'idPhoto' };
 
 type State = {
   module: ModuleKey | null;

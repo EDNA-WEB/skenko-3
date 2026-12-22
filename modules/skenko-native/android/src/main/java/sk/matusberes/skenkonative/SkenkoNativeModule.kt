@@ -9,6 +9,24 @@ import java.util.concurrent.TimeUnit
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import com.google.mlkit.common.model.DownloadConditions
+import com.google.mlkit.nl.languageid.LanguageIdentification
+import com.google.mlkit.nl.translate.TranslateLanguage
+import com.google.mlkit.nl.translate.Translation
+import com.google.mlkit.nl.translate.TranslatorOptions
+import com.google.mlkit.vision.face.FaceDetection
+import com.google.mlkit.vision.face.FaceDetectorOptions
+import com.google.mlkit.vision.segmentation.Segmentation
+import com.google.mlkit.vision.segmentation.selfie.SelfieSegmenterOptions
+import java.io.File
+import java.io.FileOutputStream
+import java.nio.ByteOrder
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
@@ -41,8 +59,110 @@ class SkenkoNativeModule : Module() {
       ?: appContext.currentActivity?.applicationContext
       ?: throw IllegalStateException("Kontext appky nie je dostupný")
 
+  private fun loadBitmap(uri: String, maxSide: Int): Bitmap {
+    val path = Uri.parse(uri).path ?: uri
+    val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, o)
+    var sample = 1
+    while (maxOf(o.outWidth, o.outHeight) / sample > maxSide * 2) sample *= 2
+    val bmp = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
+      ?: throw IllegalStateException("Fotku sa nepodarilo načítať")
+    val k = maxSide.toFloat() / maxOf(bmp.width, bmp.height)
+    return if (k < 1f) Bitmap.createScaledBitmap(bmp, (bmp.width * k).toInt(), (bmp.height * k).toInt(), true) else bmp
+  }
+
+  /** Fotka na doklad: nájde tvár, vymení pozadie a oreže na rozmer (mm) pri 300 DPI. */
+  private fun idPhoto(uri: String, wMm: Double, hMm: Double, bg: String, headRatio: Double): Map<String, Any> {
+    val src = loadBitmap(uri, 1800)
+    val image = InputImage.fromBitmap(src, 0)
+    val faces = Tasks.await(
+      FaceDetection.getClient(FaceDetectorOptions.Builder().setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE).build()).process(image)
+    )
+    if (faces.isEmpty()) throw IllegalStateException("Na fotke som nenašiel tvár. Odfoť sa spredu, s rovnomerným svetlom.")
+    val face = faces.maxByOrNull { it.boundingBox.width() * it.boundingBox.height() }!!
+    val bgColor = Color.parseColor(bg)
+    // oddelenie postavy od pozadia
+    val seg = Tasks.await(
+      Segmentation.getClient(SelfieSegmenterOptions.Builder().setDetectorMode(SelfieSegmenterOptions.SINGLE_IMAGE_MODE).build()).process(image)
+    )
+    val buf = seg.buffer
+    buf.order(ByteOrder.nativeOrder())
+    buf.rewind()
+    val mw = seg.width
+    val mh = seg.height
+    val conf = FloatArray(mw * mh)
+    buf.asFloatBuffer().get(conf)
+    val w = src.width
+    val h = src.height
+    val px = IntArray(w * h)
+    src.getPixels(px, 0, w, 0, 0, w, h)
+    val br = Color.red(bgColor); val bgG = Color.green(bgColor); val bb = Color.blue(bgColor)
+    for (y in 0 until h) {
+      val my = minOf(mh - 1, y * mh / h)
+      for (x in 0 until w) {
+        val mx = minOf(mw - 1, x * mw / w)
+        val c = conf[my * mw + mx]
+        val a = ((c - 0.35f) / 0.35f).coerceIn(0f, 1f)
+        val p = px[y * w + x]
+        px[y * w + x] = Color.rgb(
+          (Color.red(p) * a + br * (1 - a)).toInt(),
+          (Color.green(p) * a + bgG * (1 - a)).toInt(),
+          (Color.blue(p) * a + bb * (1 - a)).toInt()
+        )
+      }
+    }
+    val comp = Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
+    // výrez: hlava (temeno – brada) zaberá headRatio výšky fotky
+    val box = face.boundingBox
+    val headTop = box.top - box.height() * 0.42
+    val headH = box.bottom - headTop
+    val outH = headH / headRatio
+    val outW = outH * wMm / hMm
+    val top = headTop - outH * (1 - headRatio) * 0.42
+    val left = box.exactCenterX() - outW / 2
+    val pw = (wMm / 25.4 * 300).toInt()
+    val ph = (hMm / 25.4 * 300).toInt()
+    val out = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888)
+    val cv = Canvas(out)
+    cv.drawColor(bgColor)
+    val srcRect = Rect(left.toInt(), top.toInt(), (left + outW).toInt(), (top + outH).toInt())
+    cv.drawBitmap(comp, srcRect, Rect(0, 0, pw, ph), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+    val f = File(ctx().cacheDir, "skenko-foto-${System.currentTimeMillis()}.jpg")
+    FileOutputStream(f).use { out.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+    val tilt = face.headEulerAngleZ
+    return mapOf("uri" to Uri.fromFile(f).toString(), "width" to pw, "height" to ph, "faces" to faces.size, "tilt" to tilt.toDouble())
+  }
+
   override fun definition() = ModuleDefinition {
     Name("SkenkoNative")
+
+    AsyncFunction("identifyLanguage") { text: String ->
+      try {
+        Tasks.await(LanguageIdentification.getClient().identifyLanguage(text), 20, TimeUnit.SECONDS)
+      } catch (e: Exception) {
+        "und"
+      }
+    }
+
+    AsyncFunction("translateLanguages") {
+      TranslateLanguage.getAllLanguages()
+    }
+
+    AsyncFunction("translate") { lines: List<String>, from: String, to: String ->
+      val src = TranslateLanguage.fromLanguageTag(from) ?: throw IllegalArgumentException("Jazyk textu sa nedá preložiť: $from")
+      val dst = TranslateLanguage.fromLanguageTag(to) ?: throw IllegalArgumentException("Jazyk sa nedá použiť: $to")
+      val tr = Translation.getClient(TranslatorOptions.Builder().setSourceLanguage(src).setTargetLanguage(dst).build())
+      try {
+        Tasks.await(tr.downloadModelIfNeeded(DownloadConditions.Builder().build()), 300, TimeUnit.SECONDS)
+        lines.map { l -> if (l.isBlank()) l else Tasks.await(tr.translate(l), 60, TimeUnit.SECONDS) }
+      } finally {
+        tr.close()
+      }
+    }
+
+    AsyncFunction("idPhoto") { uri: String, wMm: Double, hMm: Double, bg: String, headRatio: Double ->
+      idPhoto(uri, wMm, hMm, bg, headRatio)
+    }
 
     AsyncFunction("isAvailable") {
       try {

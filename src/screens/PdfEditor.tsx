@@ -84,7 +84,7 @@ export default function PdfEditor({ id, tool }: { id: string; tool?: string }) {
         setRename(d?.name ?? '');
         break;
       case 'pickImage':
-        await pickImage();
+        await pickImage(!!m.stamp);
         break;
       case 'error':
         Alert.alert('PDF', String(m.message ?? 'Niečo sa pokazilo.'));
@@ -92,7 +92,7 @@ export default function PdfEditor({ id, tool }: { id: string; tool?: string }) {
     }
   }
 
-  async function pickImage() {
+  async function pickImage(stamp = false) {
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9 });
     if (r.canceled || !r.assets[0]) return;
     const a = r.assets[0];
@@ -101,7 +101,7 @@ export default function PdfEditor({ id, tool }: { id: string; tool?: string }) {
     if (scale < 1) ctx.resize({ width: Math.round((a.width || 1600) * scale) });
     const img = await ctx.renderAsync();
     const out = await img.saveAsync({ format: SaveFormat.JPEG, compress: 0.85, base64: true });
-    send({ type: 'image', dataUrl: `data:image/jpeg;base64,${out.base64}`, w: out.width, h: out.height });
+    send({ type: 'image', stamp, dataUrl: `data:image/jpeg;base64,${out.base64}`, w: out.width, h: out.height });
   }
 
   if (base === null || html === null)

@@ -13,7 +13,7 @@ import Svg, { Path } from 'react-native-svg';
 import { F } from '../theme';
 import { T } from '../components/ui';
 import { editorHtml } from '../editorHtml';
-import { finishScan } from '../scanSession';
+import { finishScan, scanOpts, setOmr } from '../scanSession';
 import { nav } from '../nav';
 
 const Y = '#FFCC1A';
@@ -63,6 +63,7 @@ export default function Scanner() {
   const queue = useRef<{ id: string; src: string }[]>([]);
   const out = useRef<string[]>([]);
   const done = useRef(false);
+  const opts = useRef(scanOpts()).current;
 
   useEffect(() => {
     editorHtml('scan')
@@ -77,10 +78,14 @@ export default function Scanner() {
     if (perm && !perm.granted && perm.canAskAgain) requestPerm();
   }, [perm]);
 
+  useEffect(() => {
+    if (opts.gallery) gallery();
+  }, []);
+
   const send = (m: any) => web.current?.injectJavaScript(`window.__skenko && window.__skenko(${JSON.stringify(m)}); true;`);
 
   function addPages(p: { id: string; src: string }[]) {
-    if (webReady.current) send({ type: 'add', lang: LANG, pages: p });
+    if (webReady.current) send({ type: 'add', lang: LANG, opts, pages: p });
     else queue.current.push(...p);
   }
 
@@ -127,8 +132,10 @@ export default function Scanner() {
         new File(pic.uri).delete();
       } catch {}
       setLastThumb(p.uri);
-      setCount((c) => c + 1);
+      const n = count + 1;
+      setCount(n);
       addPages([{ id: String(Date.now()), src: p.src }]);
+      if (opts.max && n >= opts.max) setMode('review');
     } catch (e: any) {
       Alert.alert('Fotoaparát', String(e?.message ?? e));
     } finally {
@@ -166,7 +173,7 @@ export default function Scanner() {
     }
     if (m.type === 'ready') {
       webReady.current = true;
-      if (queue.current.length) send({ type: 'add', lang: LANG, pages: queue.current.splice(0) });
+      if (queue.current.length) send({ type: 'add', lang: LANG, opts, pages: queue.current.splice(0) });
     } else if (m.type === 'addMore') setMode('camera');
     else if (m.type === 'empty') {
       setCount(0);
@@ -182,6 +189,8 @@ export default function Scanner() {
       f.create();
       f.write(m.b64, { encoding: 'base64' });
       out.current[m.i] = f.uri;
+    } else if (m.type === 'omr') {
+      setOmr(m.answers ?? []);
     } else if (m.type === 'done') {
       close(out.current.filter(Boolean));
     } else if (m.type === 'error') {
@@ -223,7 +232,9 @@ export default function Scanner() {
               <X size={24} color="#fff" strokeWidth={2.2} />
             </Pressable>
             <View style={st.pill}>
-              <T style={{ color: '#fff', fontFamily: F.b, fontSize: 13.5 }}>{count ? `Strana ${count + 1}` : 'Namier na papier'}</T>
+              <T style={{ color: '#fff', fontFamily: F.b, fontSize: 13.5 }}>
+                {opts.steps?.[count] ?? (count ? (opts.omr ? `Hárok ${count + 1}` : `Strana ${count + 1}`) : opts.title ?? 'Namier na papier')}
+              </T>
             </View>
             <Pressable style={st.round} onPress={() => setTorch((t) => !t)} hitSlop={8}>
               {torch ? <Flashlight size={22} color={Y} strokeWidth={2.2} /> : <FlashlightOff size={22} color="#fff" strokeWidth={2.2} />}

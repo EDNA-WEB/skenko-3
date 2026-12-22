@@ -1,23 +1,28 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import {
-  ScanLine, Images, ScanText, Signature, FormInput, Highlighter, Combine, Scissors, RotateCw, FileText, Sheet, FileType2, FolderOpen, File as FileIc,
+  ScanLine, IdCard, Presentation, ClipboardCheck, BookOpen, ScanText, Layers, FileText, FileOutput, Sheet, Images, FileInput, FileType2,
+  PencilOff, NotebookPen, Languages, SquareUser, Receipt, WandSparkles, Stamp, Grid2x2, Droplet, Type, Signature, FormInput, Highlighter, Combine, Scissors, RotateCw,
+  FolderOpen, File as FileIc,
 } from 'lucide-react-native';
 import { C, F, isDark } from '../theme';
 import { ActionSheet, SheetItem, T } from '../components/ui';
 import { MODULES } from '../modules';
 import { docText, getDocs } from '../store';
-import { nav, pickPdfs, scanNew, withBusy } from '../nav';
+import { nav, pickPdfs, withBusy } from '../nav';
 import { createFromScans, importPdf, mergeNew } from '../pdf';
 import { queueOcr } from '../ocr';
 import { openEditor } from './PdfHome';
 import { importDocx } from './TextHome';
 import { importSheet } from './SheetsHome';
 import { createOffice } from '../files';
+import { ScanMode, runScan } from '../scanTools';
+import { startScan } from '../scanSession';
 import { LOCALE, tr } from '../i18n';
 
-type Tool = { l: string; I: typeof ScanLine; on: () => void };
+const Y = '#E8B400', R = '#E5383B', B = '#2F6FE4', G = '#1D9A5B', P = '#8B5CF6', O = '#F2762E', K = '#D9468F', TQ = '#0EA5A4';
+type Tile = [string, any, string, () => void];
 
 export default function ToolsHub() {
   const [sheet, setSheet] = useState<{ title: string; items: SheetItem[] } | null>(null);
@@ -38,6 +43,16 @@ export default function ToolsHub() {
             const a = await pickPdfs(false);
             if (!a.length) return;
             const d = await withBusy('Otváram PDF…', () => importPdf(a[0].uri, a[0].name));
+            if (d) then(d.id);
+          },
+        },
+        {
+          label: 'Naskenovať papier',
+          icon: <ScanLine size={20} color={MODULES.scan.color === '#FFCC1A' ? '#B88A00' : MODULES.scan.color} />,
+          onPress: async () => {
+            const imgs = await startScan();
+            if (!imgs?.length) return;
+            const d = await withBusy('Ukladám dokument…', () => createFromScans(imgs));
             if (d) then(d.id);
           },
         },
@@ -88,62 +103,83 @@ export default function ToolsHub() {
       nav.push({ name: 'textEditor', id: f.id });
     });
 
-  const groups: { title: string; color: string; tools: Tool[] }[] = [
-    {
-      title: 'Skenovanie',
-      color: MODULES.scan.color,
-      tools: [
-        { l: 'Sken do PDF', I: ScanLine, on: () => scanNew() },
-        { l: 'Fotky do PDF', I: Images, on: photos },
-        { l: 'Rozpoznať text', I: ScanText, on: ocr },
+  const m = (k: ScanMode) => () => runScan(k);
+  const push = (name: 'testScan' | 'idPhoto') => () => nav.push({ name });
+  const signStamp = () =>
+    setSheet({
+      title: 'Podpis a pečiatka',
+      items: [
+        { label: 'Podpis prstom', icon: <Signature size={20} color={R} />, onPress: () => setTimeout(edit('sign'), 250) },
+        { label: 'Pečiatka z fotky', icon: <Stamp size={20} color={R} />, onPress: () => setTimeout(edit('stamp'), 250) },
       ],
-    },
-    {
-      title: 'PDF',
-      color: MODULES.pdf.color,
-      tools: [
-        { l: 'Podpísať', I: Signature, on: edit('sign') },
-        { l: 'Vyplniť formulár', I: FormInput, on: edit('form') },
-        { l: 'Zvýrazniť', I: Highlighter, on: edit('hl') },
-        { l: 'Spojiť PDF', I: Combine, on: merge },
-        { l: 'Vybrať strany', I: Scissors, on: pages },
-        { l: 'Otočiť strany', I: RotateCw, on: pages },
-      ],
-    },
-    {
-      title: 'Prevod',
-      color: MODULES.text.color,
-      tools: [
-        { l: 'Word do PDF', I: FileText, on: () => importDocx('pdf') },
-        { l: 'Excel do PDF', I: Sheet, on: () => importSheet('pdf') },
-        { l: 'PDF do textu', I: FileType2, on: toText },
-      ],
-    },
+    });
+  const GROUPS: { t: string; tools: Tile[] }[] = [
+    { t: 'Skenovanie', tools: [
+      ['Univerzálny sken', ScanLine, Y, m('quick')], ['Občiansky a preukazy', IdCard, P, m('id')], ['Tabuľa a prezentácia', Presentation, O, m('board')], ['Sken testov', ClipboardCheck, G, push('testScan')],
+      ['Kniha', BookOpen, TQ, m('book')], ['Rozpoznať text', ScanText, Y, m('text')], ['Viac strán naraz', Layers, '#6366F1', m('multi')],
+    ] },
+    { t: 'Konverzia', tools: [
+      ['Na Word', FileText, B, m('word')], ['Na PDF', FileOutput, R, m('pdf')], ['Na Excel', Sheet, G, m('excel')], ['Na PowerPoint', Presentation, O, m('pptx')],
+      ['Fotky do PDF', Images, R, photos], ['Word do PDF', FileInput, B, () => importDocx('pdf')], ['Excel do PDF', FileInput, G, () => importSheet('pdf')], ['PDF do textu', FileType2, B, toText],
+    ] },
+    { t: 'Študijné nástroje', tools: [
+      ['Sken testov', ClipboardCheck, G, push('testScan')], ['Odstrániť poznámky', PencilOff, P, m('noink')], ['Zošit chýb', NotebookPen, B, m('mistakes')], ['Preložiť obrázok', Languages, B, m('translate')],
+    ] },
+    { t: 'Doklady a účtenky', tools: [
+      ['Občiansky a preukazy', IdCard, P, m('id')], ['Fotka na doklad', SquareUser, K, push('idPhoto')], ['Účtenky do tabuľky', Receipt, G, m('receipts')],
+    ] },
+    { t: 'Úprava strany', tools: [
+      ['Kúzelná guma', WandSparkles, P, edit('erase')], ['Odstrániť poznámky', PencilOff, P, m('noink')], ['Podpis a pečiatka', Stamp, R, signStamp], ['Mozaika', Grid2x2, K, edit('mosaic')],
+      ['Vodotlač', Droplet, R, edit('watermark')], ['Upraviť text', Type, B, edit('retext')],
+    ] },
+    { t: 'PDF', tools: [
+      ['Podpísať', Signature, R, edit('sign')], ['Vyplniť formulár', FormInput, R, edit('form')], ['Zvýrazniť', Highlighter, R, edit('hl')], ['Spojiť PDF', Combine, R, merge],
+      ['Vybrať strany', Scissors, R, pages], ['Otočiť strany', RotateCw, R, pages],
+    ] },
   ];
-
+  const [active, setActive] = useState(0);
+  const sc = useRef<any>(null);
+  const ys = useRef<number[]>([]);
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
-        <T style={s.h1}>Nástroje</T>
-        <T style={s.sub}>Všetko, čo SKENKO dokáže, na jednom mieste.</T>
-        {groups.map((g) => (
-          <View key={g.title} style={{ marginTop: 18 }}>
-            <View style={s.gHead}>
-              <View style={[s.dot, { backgroundColor: g.color }]} />
-              <T style={s.gT}>{g.title}</T>
-            </View>
-            <View style={s.grid}>
-              {g.tools.map((t) => (
-                <Pressable
-                  key={t.l}
-                  onPress={t.on}
-                  style={({ pressed }) => [s.tile, { backgroundColor: C.card, borderColor: C.line }, pressed && { transform: [{ scale: 0.96 }], backgroundColor: C.soft }]}
-                >
-                  <View style={[s.ic, { backgroundColor: g.color + (isDark ? '2E' : '1F') }]}>
-                    <t.I size={22} color={g.color === MODULES.scan.color && !isDark ? '#B88A00' : g.color} strokeWidth={2.1} />
+      <T style={s.h1}>Nástroje</T>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 14, gap: 6, alignItems: 'center' }} style={{ flexGrow: 0, flexShrink: 0, height: 50, marginTop: 8 }}>
+        {GROUPS.map((g, i) => (
+          <Pressable
+            key={g.t}
+            onPress={() => {
+              setActive(i);
+              sc.current?.scrollTo({ y: (ys.current[i] ?? 0) - 6, animated: true });
+            }}
+            style={[s.chip, { backgroundColor: i === active ? (isDark ? 'rgba(255,204,26,.16)' : '#FFF3C4') : C.soft, borderColor: i === active ? (isDark ? '#5A4A12' : '#F5DC85') : C.line }]}
+          >
+            <T style={{ fontFamily: i === active ? F.b : F.sb, fontSize: 14, color: i === active ? C.ink : C.ink2 }}>{g.t}</T>
+          </Pressable>
+        ))}
+      </ScrollView>
+      <ScrollView
+        ref={sc}
+        contentContainerStyle={{ paddingBottom: 140 }}
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={32}
+        onScroll={(e) => {
+          const y = e.nativeEvent.contentOffset.y + 40;
+          let a = 0;
+          ys.current.forEach((v, i) => y >= v && (a = i));
+          if (a !== active) setActive(a);
+        }}
+      >
+        {GROUPS.map((g, gi) => (
+          <View key={g.t} onLayout={(e) => (ys.current[gi] = e.nativeEvent.layout.y)} style={{ marginTop: gi ? 22 : 14 }}>
+            <T style={s.gT}>{g.t}</T>
+            <View style={[s.grid, { backgroundColor: C.card, borderColor: C.line }]}>
+              {g.tools.map(([l, I, c, on]) => (
+                <Pressable key={l} onPress={on} style={({ pressed }) => [s.tile, pressed && { opacity: 0.6 }]}>
+                  <View style={[s.ic, { backgroundColor: c + (isDark ? '2B' : '1C') }]}>
+                    <I size={23} color={c} strokeWidth={2.1} />
                   </View>
-                  <T style={s.tT} numberOfLines={2}>
-                    {t.l}
+                  <T style={[s.tT, { color: C.ink2 }]} numberOfLines={2}>
+                    {l}
                   </T>
                 </Pressable>
               ))}
@@ -157,13 +193,11 @@ export default function ToolsHub() {
 }
 
 const s = StyleSheet.create({
-  h1: { fontFamily: F.xb, fontSize: 28, paddingHorizontal: 20, paddingTop: 18 },
-  sub: { color: C.mute, fontSize: 14, paddingHorizontal: 20, marginTop: 4 },
-  gHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, marginBottom: 10 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  gT: { fontFamily: F.b, fontSize: 15 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 16 },
-  tile: { width: '30.9%', aspectRatio: 1, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 8 },
-  ic: { width: 46, height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  tT: { fontFamily: F.sb, fontSize: 12.5, textAlign: 'center' },
+  h1: { fontFamily: F.xb, fontSize: 28, paddingHorizontal: 20, paddingTop: 16 },
+  chip: { paddingHorizontal: 15, height: 38, borderRadius: 19, borderWidth: 1, justifyContent: 'center' },
+  gT: { fontFamily: F.xb, fontSize: 17, paddingHorizontal: 20, marginBottom: 10 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: 16, borderRadius: 24, borderWidth: 1, paddingVertical: 8 },
+  tile: { width: '25%', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 3 },
+  ic: { width: 50, height: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  tT: { fontFamily: F.sb, fontSize: 12, textAlign: 'center', lineHeight: 15 },
 });

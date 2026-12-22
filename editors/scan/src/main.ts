@@ -1,7 +1,7 @@
 import { setLang } from '../../shared/i18n';
 import './style.css';
 import { I } from './icons';
-import { Filter, Quad, detect, loadImage, warp } from './vision';
+import { Filter, Quad, detect, loadImage, readOmr, warp } from './vision';
 
 type Page = { id: string; src: string; img?: HTMLImageElement; quad?: Quad; found?: boolean; rot: number; filter: Filter; thumb?: string };
 
@@ -15,7 +15,11 @@ const FILTERS: { k: Filter; l: string }[] = [
   { k: 'bw', l: 'Dokument' },
   { k: 'gray', l: 'Sivá' },
   { k: 'orig', l: 'Originál' },
+  { k: 'board', l: 'Tabuľa' },
+  { k: 'noink', l: 'Bez pera' },
 ];
+/** Režim skenovania z appky (kniha, výrez, hárok odpovedí, predvolený filter). */
+let opts: { filter?: Filter; book?: boolean; crop?: boolean; omr?: number } = {};
 let defFilter: Filter = 'auto';
 try {
   defFilter = (localStorage.getItem('skenko-scan-filter') as Filter) || 'auto';
@@ -123,10 +127,12 @@ $('filters').addEventListener('click', (e) => {
   const p = pages[cur];
   if (!b || !p) return;
   p.filter = b.dataset.f as Filter;
-  defFilter = p.filter;
-  try {
-    localStorage.setItem('skenko-scan-filter', defFilter);
-  } catch {}
+  if (!opts.filter) {
+    defFilter = p.filter;
+    try {
+      if (p.filter !== 'board' && p.filter !== 'noink') localStorage.setItem('skenko-scan-filter', defFilter);
+    } catch {}
+  }
   mode = 'view';
   show();
 });
@@ -280,16 +286,42 @@ $('save').addEventListener('click', async () => {
   const btn = $('save') as HTMLButtonElement;
   btn.disabled = true;
   try {
+    let k = 0;
+    const answers: string[][] = [];
     for (let i = 0; i < pages.length; i++) {
       btn.textContent = `Spracúvam ${i + 1} / ${pages.length}…`;
       await new Promise((r) => setTimeout(r, 16));
       const p = pages[i];
       await ensure(p);
+      if (opts.omr) {
+        try {
+          answers.push(readOmr(p.img!, p.quad!, p.rot, opts.omr));
+        } catch (e: any) {
+          post({ type: 'error', message: `Hárok ${i + 1}: ${e?.message ?? e}` });
+          btn.disabled = false;
+          return show();
+        }
+      }
       const c = warp(p.img!, p.quad!, p.rot, p.filter, 2480);
-      const url = c.toDataURL('image/jpeg', p.filter === 'bw' ? 0.8 : 0.88);
-      post({ type: 'page', i, n: pages.length, b64: url.split(',')[1] });
+      const parts: HTMLCanvasElement[] = [];
+      if (opts.book && c.width > c.height * 0.9) {
+        // dvojstrana knihy → ľavá a pravá strana
+        const hw = Math.floor(c.width / 2);
+        for (const x of [0, hw]) {
+          const h = document.createElement('canvas');
+          h.width = x ? c.width - hw : hw;
+          h.height = c.height;
+          h.getContext('2d')!.drawImage(c, x, 0, h.width, c.height, 0, 0, h.width, c.height);
+          parts.push(h);
+        }
+      } else parts.push(c);
+      for (const part of parts) {
+        const url = part.toDataURL('image/jpeg', p.filter === 'bw' ? 0.8 : 0.88);
+        post({ type: 'page', i: k++, n: pages.length, b64: url.split(',')[1] });
+      }
     }
-    post({ type: 'done', n: pages.length });
+    if (opts.omr) post({ type: 'omr', answers });
+    post({ type: 'done', n: k });
   } catch (e: any) {
     post({ type: 'error', message: String(e?.message ?? e) });
     btn.disabled = false;
@@ -305,9 +337,12 @@ window.addEventListener('resize', () => mode === 'edges' && drawPoly());
   if (m.lang) setLang(m.lang, '', { 'Okraje': 'Crop', 'Okraje papiera som nenašiel isto – skontroluj ich cez „Okraje“': 'I could not find the paper edges for sure – check them with “Crop”' });
   if (m.type === 'add') {
     const first = pages.length;
-    for (const s of m.pages as { id: string; src: string }[]) pages.push({ id: s.id, src: s.src, rot: 0, filter: defFilter });
+    if (m.opts) opts = m.opts;
+    for (const s of m.pages as { id: string; src: string }[]) pages.push({ id: s.id, src: s.src, rot: 0, filter: opts.filter ?? defFilter });
     cur = first;
-    mode = 'view';
+    mode = opts.crop ? 'edges' : 'view';
+    document.querySelector('#acts [data-a="edges"]')?.classList.toggle('on', mode === 'edges');
+    if (opts.crop) setTimeout(() => toast('Potiahni rohy okolo otázky, ktorú chceš uložiť'), 400);
     ($('save') as HTMLButtonElement).disabled = false;
     await show();
     // náhľady ostatných na pozadí

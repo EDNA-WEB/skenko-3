@@ -3,7 +3,7 @@
 
 export type Pt = { x: number; y: number };
 export type Quad = [Pt, Pt, Pt, Pt]; // ľavý horný, pravý horný, pravý dolný, ľavý dolný (0..1)
-export type Filter = 'orig' | 'auto' | 'gray' | 'bw';
+export type Filter = 'orig' | 'auto' | 'gray' | 'bw' | 'board' | 'noink';
 
 export function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((res, rej) => {
@@ -385,7 +385,16 @@ export function applyFilter(im: ImageData, f: Filter) {
   const n = im.width * im.height;
   if (f === 'orig') return;
   flattenLight(im);
-  if (f === 'auto') {
+  if (f === 'noink') {
+    // odstráni modré a červené pero – ostane čierna tlač
+    for (let j = 0; j < d.length; j += 4) {
+      const r = d[j], g = d[j + 1], b = d[j + 2];
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      const sat = mx ? (mx - mn) / mx : 0;
+      if (sat > 0.28 && mx - mn > 38) d[j] = d[j + 1] = d[j + 2] = 255;
+    }
+  }
+  if (f === 'auto' || f === 'board' || f === 'noink') {
     // vyváženie bielej a kontrast – papier biely, text sýty, farby ostanú
     for (let c = 0; c < 3; c++) {
       const hist = new Array(256).fill(0);
@@ -394,6 +403,17 @@ export function applyFilter(im: ImageData, f: Filter) {
       const hi = Math.max(lo + 30, percentile(hist, n, 0.94));
       const s = 255 / (hi - lo);
       for (let i = c; i < d.length; i += 4) d[i] = Math.max(0, Math.min(255, (d[i] - lo) * s));
+    }
+    if (f === 'board') {
+      // tabuľa / plátno: silnejší kontrast a sýtejšie farby fixiek
+      for (let j = 0; j < d.length; j += 4) {
+        const l = 0.299 * d[j] + 0.587 * d[j + 1] + 0.114 * d[j + 2];
+        for (let c = 0; c < 3; c++) {
+          let v = l + (d[j + c] - l) * 1.6;
+          v = v > 200 ? 255 : v * 0.92;
+          d[j + c] = Math.max(0, Math.min(255, v));
+        }
+      }
     }
     return;
   }
@@ -438,4 +458,106 @@ export function applyFilter(im: ImageData, f: Filter) {
       d[j] = d[j + 1] = d[j + 2] = o;
     }
   }
+}
+
+// ---------- hárok odpovedí (sken testov) ----------
+// Rozloženie v mm na A4 – musí sedieť s hárkom, ktorý tlačí appka (src/omr.ts).
+export const OMR = { mark: [[14, 14], [196, 14], [196, 283], [14, 283]], colX: 22, colStep: 62, rowY: 62, rowStep: 10.5, bubX: 16, bubStep: 10, r: 3.2 };
+export function omrCols(n: number) {
+  return n <= 20 ? 1 : n <= 40 ? 2 : 3;
+}
+
+/** Prečíta zaškrtnuté odpovede (A–D) z narovnaného hárku. */
+export function readOmr(img: HTMLImageElement, quad: Quad, rot: number, n: number): string[] {
+  const c = warp(img, quad, rot, 'orig', 1400);
+  const W = c.width, H = c.height;
+  const d = c.getContext('2d')!.getImageData(0, 0, W, H).data;
+  const g = new Float32Array(W * H);
+  for (let i = 0, j = 0; i < W * H; i++, j += 4) g[i] = 0.299 * d[j] + 0.587 * d[j + 1] + 0.114 * d[j + 2];
+  // značky v rohoch: najväčší tmavý štvorček v každom rohu
+  const marks: Pt[] = [];
+  for (let k = 0; k < 4; k++) {
+    const x0 = k === 0 || k === 3 ? 0 : Math.floor(W * 0.7), x1 = k === 0 || k === 3 ? Math.ceil(W * 0.3) : W;
+    const y0 = k < 2 ? 0 : Math.floor(H * 0.75), y1 = k < 2 ? Math.ceil(H * 0.25) : H;
+    const ww = x1 - x0, hh = y1 - y0;
+    const vals: number[] = [];
+    for (let y = y0; y < y1; y += 3) for (let x = x0; x < x1; x += 3) vals.push(g[y * W + x]);
+    vals.sort((a, b) => a - b);
+    const paper = vals[Math.floor(vals.length * 0.9)];
+    const thr = Math.min(paper * 0.55, 120);
+    const lab = new Int32Array(ww * hh).fill(-1);
+    let best: { cx: number; cy: number; score: number } | null = null;
+    const expect = (8 / 210) * W;
+    for (let y = 0; y < hh; y++)
+      for (let x = 0; x < ww; x++) {
+        const i = y * ww + x;
+        if (lab[i] !== -1 || g[(y + y0) * W + x + x0] > thr) continue;
+        // vyplnenie oblasti
+        const st = [i];
+        lab[i] = 1;
+        let cnt = 0, sx = 0, sy = 0, mnx = x, mxx = x, mny = y, mxy = y;
+        while (st.length) {
+          const q = st.pop()!;
+          const qx = q % ww, qy = (q / ww) | 0;
+          cnt++;
+          sx += qx;
+          sy += qy;
+          if (qx < mnx) mnx = qx;
+          if (qx > mxx) mxx = qx;
+          if (qy < mny) mny = qy;
+          if (qy > mxy) mxy = qy;
+          for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const nx = qx + ax, ny = qy + ay;
+            if (nx < 0 || ny < 0 || nx >= ww || ny >= hh) continue;
+            const ni = ny * ww + nx;
+            if (lab[ni] !== -1 || g[(ny + y0) * W + nx + x0] > thr) continue;
+            lab[ni] = 1;
+            st.push(ni);
+          }
+        }
+        const bw = mxx - mnx + 1, bh = mxy - mny + 1;
+        const fill = cnt / (bw * bh), asp = bw / bh;
+        const sizeOk = bw > expect * 0.45 && bw < expect * 2.2;
+        if (fill > 0.6 && asp > 0.6 && asp < 1.6 && sizeOk) {
+          const score = cnt * fill;
+          if (!best || score > best.score) best = { cx: x0 + sx / cnt, cy: y0 + sy / cnt, score };
+        }
+      }
+    if (!best) throw new Error('Na hárku som nenašiel štyri čierne štvorčeky v rohoch. Odfoť celý hárok.');
+    marks.push({ x: best.cx, y: best.cy });
+  }
+  const M = OMR.mark;
+  const map = (X: number, Y: number): Pt => {
+    const u = (X - M[0][0]) / (M[1][0] - M[0][0]), v = (Y - M[0][1]) / (M[3][1] - M[0][1]);
+    return {
+      x: (1 - u) * (1 - v) * marks[0].x + u * (1 - v) * marks[1].x + u * v * marks[2].x + (1 - u) * v * marks[3].x,
+      y: (1 - u) * (1 - v) * marks[0].y + u * (1 - v) * marks[1].y + u * v * marks[2].y + (1 - u) * v * marks[3].y,
+    };
+  };
+  const pxPerMm = Math.hypot(marks[1].x - marks[0].x, marks[1].y - marks[0].y) / (M[1][0] - M[0][0]);
+  const rr = Math.max(2, 2.1 * pxPerMm);
+  // úroveň papiera = medzi bublinkami
+  const sample = (p: Pt, r: number) => {
+    let s = 0, k = 0;
+    for (let y = Math.round(p.y - r); y <= p.y + r; y++)
+      for (let x = Math.round(p.x - r); x <= p.x + r; x++) {
+        if (x < 0 || y < 0 || x >= W || y >= H || (x - p.x) ** 2 + (y - p.y) ** 2 > r * r) continue;
+        s += g[y * W + x];
+        k++;
+      }
+    return k ? s / k : 255;
+  };
+  const cols = omrCols(n), rows = Math.ceil(n / cols);
+  const out: string[] = [];
+  for (let q = 0; q < n; q++) {
+    const col = Math.floor(q / rows), row = q % rows;
+    const X0 = OMR.colX + col * OMR.colStep, Y = OMR.rowY + row * OMR.rowStep;
+    const paper = sample(map(X0 + OMR.bubX + 4 * OMR.bubStep - 3, Y), rr * 0.8);
+    const dk = [0, 1, 2, 3].map((k) => 1 - sample(map(X0 + OMR.bubX + k * OMR.bubStep, Y), rr) / Math.max(60, paper));
+    const srt = [...dk].sort((a, b) => b - a);
+    if (srt[0] < 0.3) out.push('');
+    else if (srt[1] > 0.3 && srt[0] - srt[1] < 0.15) out.push('*');
+    else out.push('ABCD'[dk.indexOf(srt[0])]);
+  }
+  return out;
 }

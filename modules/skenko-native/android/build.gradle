@@ -19,4 +19,10 @@ dependencies {
   // model na rozpoznanie textu sa sťahuje cez Služby Google Play (rovnaký model, menšia appka)
   implementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.1'
   implementation 'com.google.android.gms:play-services-base:18.5.0'
+  // preklad textu v telefóne (modely jazykov sa stiahnu pri prvom použití)
+  implementation 'com.google.mlkit:translate:17.0.3'
+  implementation 'com.google.mlkit:language-id:17.0.6'
+  // fotka na doklad: nájdenie tváre a oddelenie pozadia
+  implementation 'com.google.mlkit:face-detection:16.1.7'
+  implementation 'com.google.mlkit:segmentation-selfie:16.0.0-beta6'
 }

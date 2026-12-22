@@ -20,6 +20,10 @@ import { Tab, nav, scanNew, useNav } from './src/nav';
 import Splash from './src/screens/Splash';
 import Home from './src/screens/Home';
 import ToolsHub from './src/screens/ToolsHub';
+import ScanHub from './src/screens/ScanHub';
+import OcrResult from './src/screens/OcrResult';
+import TestScan from './src/screens/TestScan';
+import IdPhoto from './src/screens/IdPhoto';
 import Onboarding from './src/screens/Onboarding';
 import ScanHome from './src/screens/ScanHome';
 import Docs from './src/screens/Docs';
@@ -137,10 +141,14 @@ function Root() {
   else if (top.name === 'scanTools') screen = <Tools />;
   else if (top.name === 'textEditor') screen = <TextEditor key={top.id} id={top.id} then={top.then} />;
   else if (top.name === 'scanner') screen = <Scanner />;
+  else if (top.name === 'ocrResult') screen = <OcrResult />;
+  else if (top.name === 'testScan') screen = <TestScan />;
+  else if (top.name === 'idPhoto') screen = <IdPhoto />;
   else if (top.name === 'pdfEditor') screen = <PdfEditor key={top.id} id={top.id} tool={top.tool} />;
   else if (top.name === 'sheetEditor') screen = <TextEditor key={top.id} id={top.id} kind="sheets" then={top.then} />;
   else if (navState.tab === 'files') screen = <Files />;
   else if (navState.tab === 'search') screen = <Files search />;
+  else if (navState.tab === 'scan') screen = <ScanHub />;
   else if (navState.tab === 'tools') screen = <ToolsHub />;
   else if (navState.tab === 'settings') screen = <Settings />;
   else if (mod === 'scan') screen = <ScanHome />;
@@ -221,7 +229,6 @@ function BottomBar({ tab, bottom }: { tab: Tab; bottom: number }) {
               key={it.key}
               style={({ pressed }) => [st.item, on && { backgroundColor: isDark ? 'rgba(255,204,26,.16)' : '#FFF3C4' }, pressed && { opacity: 0.7 }]}
               onPress={() => {
-                if (scan) return scanNew();
                 if (it.key === 'home') return nav.module(null);
                 nav.tab(it.key as Tab);
               }}

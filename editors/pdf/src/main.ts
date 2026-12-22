@@ -1,4 +1,4 @@
-import { setLang } from '../../shared/i18n';
+import { setLang, tr } from '../../shared/i18n';
 import './style.css';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerSrc from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?raw';
@@ -14,7 +14,7 @@ try {
 } catch {}
 
 // ---------- typy ----------
-type Kind = 'hl' | 'ink' | 'text' | 'img' | 'note';
+type Kind = 'hl' | 'ink' | 'text' | 'img' | 'note' | 'box';
 type Ann = {
   id: string;
   page: number;
@@ -32,7 +32,7 @@ type Ann = {
   src?: string;
   note?: string;
 };
-type Tool = null | 'hl' | 'pen' | 'text' | 'sign' | 'note' | 'img';
+type Tool = null | 'hl' | 'pen' | 'text' | 'sign' | 'note' | 'img' | 'erase' | 'mosaic' | 'retext' | 'stamp' | 'watermark';
 type PageV = { el: HTMLDivElement; ov: HTMLDivElement; canvas: HTMLCanvasElement; svg: SVGSVGElement; vp1: any; scale: number; rendered: number; task?: any };
 type Field = { name: string; page: number; type: 'text' | 'check' | 'choice' | 'radio'; value?: string; rect: number[]; opts?: { v: string; d: string }[]; multiline?: boolean; size?: number };
 
@@ -97,6 +97,10 @@ app.innerHTML = `
 <div class="modal" id="mNote"><div class="sheet"><div class="grab"></div><h3>Poznámka</h3>
   <textarea class="nt" id="noteTxt" placeholder="Napíš poznámku k tomuto miestu…"></textarea>
   <div class="row"><button class="btn" id="noteCancel">Zrušiť</button><button class="btn p" id="noteOk">Uložiť</button></div></div></div>
+<div class="modal" id="mWm"><div class="sheet"><div class="grab"></div><h3>Vodotlač</h3>
+  <input class="nt" id="wmTxt" style="height:48px;width:100%;box-sizing:border-box;font-size:17px;padding:0 14px;border:1.5px solid #D9DCE1;border-radius:12px" maxlength="40">
+  <div id="wmCol" style="display:flex;gap:12px;margin:14px 2px">${['#D84343', '#111111', '#2F6FE4', '#1D9A5B'].map((c, i) => `<button class="dot ${i ? '' : 'on'}" data-c="${c}" style="background:${c}"></button>`).join('')}</div>
+  <div class="row"><button class="btn" id="wmOff">Bez vodotlače</button><button class="btn" id="wmCancel">Zrušiť</button><button class="btn p" id="wmOk">Použiť</button></div></div></div>
 <div class="modal" id="mMenu"><div class="sheet menu"><div class="grab"></div><div id="menuItems"></div></div></div>
 <div id="loading"><div class="spin"></div><div>Otváram PDF…</div></div>`;
 
@@ -150,9 +154,15 @@ const TOOLS: { k: Tool; l: string; i: string }[] = [
   { k: 'text', l: 'Text', i: 'typeT' },
   { k: 'pen', l: 'Pero', i: 'pen2' },
   { k: 'sign', l: 'Podpis', i: 'sig' },
+  { k: 'stamp', l: 'Pečiatka', i: 'stamp' },
   { k: 'note', l: 'Poznámka', i: 'note' },
   { k: 'img', l: 'Obrázok', i: 'img' },
+  { k: 'erase', l: 'Guma', i: 'magic' },
+  { k: 'mosaic', l: 'Mozaika', i: 'mosaic' },
+  { k: 'retext', l: 'Upraviť text', i: 'retext' },
+  { k: 'watermark', l: 'Vodotlač', i: 'water' },
 ];
+const RECT_TOOLS = ['erase', 'mosaic', 'retext'];
 function renderBar() {
   $('bar').innerHTML =
     TOOLS.map((t) => `<button data-t="${t.k}" class="${tool === t.k ? 'on' : ''}"><span class="ic">${I(t.i, 21, 2)}</span>${t.l}</button>`).join('') +
@@ -164,11 +174,13 @@ $('bar').addEventListener('click', (e) => {
   const t = b.dataset.t!;
   if (t === 'pages') return saveThen('pages');
   if (t === 'sign') return openSign();
-  if (t === 'img') {
+  if (t === 'img' || t === 'stamp') {
     setTool(null);
-    post({ type: 'pickImage' });
+    post({ type: 'pickImage', stamp: t === 'stamp' });
+    if (t === 'stamp') hint('Vyber fotku pečiatky – biele pozadie sa odstráni samo', 3000);
     return;
   }
+  if (t === 'watermark') return openWm();
   setTool(tool === t ? null : (t as Tool));
 });
 
@@ -182,6 +194,9 @@ function setTool(t: Tool) {
   else if (t === 'pen') hint('Kresli prstom · dvoma prstami posúvaš stránku');
   else if (t === 'text') hint('Ťukni tam, kam chceš písať');
   else if (t === 'note') hint('Ťukni na miesto, ku ktorému chceš pridať poznámku');
+  else if (t === 'erase') hint('Potiahni prstom cez miesto, ktoré chceš vymazať', 2800);
+  else if (t === 'mosaic') hint('Potiahni prstom cez údaje, ktoré chceš skryť', 2800);
+  else if (t === 'retext') hint('Potiahni prstom cez text, ktorý chceš prepísať', 2800);
 }
 
 function renderPal() {
@@ -452,6 +467,15 @@ function drawPage(i: number) {
   p.svg.setAttribute('viewBox', `0 0 ${p.vp1.width} ${p.vp1.height}`);
   p.svg.setAttribute('width', String(p.vp1.width * s));
   p.svg.setAttribute('height', String(p.vp1.height * s));
+  p.ov.querySelectorAll('.wmk').forEach((e) => e.remove());
+  if (wm) {
+    const d = document.createElement('div');
+    d.className = 'wmk';
+    const fs = (Math.min(p.vp1.width, p.vp1.height) / Math.max(4, wm.text.length)) * 1.25 * s;
+    Object.assign(d.style, { fontSize: fs + 'px', color: wm.color, transform: `translate(-50%,-50%) rotate(${-Math.atan2(p.vp1.height, p.vp1.width)}rad)` });
+    d.textContent = wm.text;
+    p.ov.appendChild(d);
+  }
   for (const a of anns.filter((a) => a.page === i)) {
     if (a.kind === 'ink') {
       const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -480,7 +504,7 @@ function drawPage(i: number) {
     const existing = p.ov.querySelector(`.ann[data-id="${a.id}"]`) as HTMLElement | null;
     const e = existing ?? document.createElement('div');
     e.dataset.id = a.id;
-    e.className = 'ann ' + (a.kind === 'hl' ? 'hl' : a.kind === 'text' ? 'tx' : a.kind === 'img' ? 'img' : 'nt') + (sel === a.id ? ' sel' : '');
+    e.className = 'ann ' + (a.kind === 'hl' ? 'hl' : a.kind === 'text' ? 'tx' : a.kind === 'img' ? 'img' : a.kind === 'box' ? 'bx' : 'nt') + (sel === a.id ? ' sel' : '');
     e.style.left = a.x * s + 'px';
     e.style.top = a.y * s + 'px';
     if (a.kind === 'hl') {
@@ -494,6 +518,9 @@ function drawPage(i: number) {
     } else if (a.kind === 'img') {
       Object.assign(e.style, { width: a.w * s + 'px', height: a.h * s + 'px' });
       e.innerHTML = `<img src="${a.src}">` + (sel === a.id ? `<div class="handle"></div>` : '');
+    } else if (a.kind === 'box') {
+      Object.assign(e.style, { width: a.w * s + 'px', height: a.h * s + 'px', background: a.color });
+      e.innerHTML = sel === a.id ? `<div class="handle"></div>` : '';
     } else if (a.kind === 'note') {
       e.innerHTML = I('note', 14, 2.4, '#6B4E00');
       Object.assign(e.style, { width: '22px', height: '22px' });
@@ -677,8 +704,8 @@ pagesEl.addEventListener('pointerdown', (ev) => {
     return;
   }
   ev.preventDefault();
-  if (tool === 'hl') {
-    const a: Ann = { id: uid(), page: i, kind: 'hl', x, y, w: 0, h: 0, color: prefs.hl };
+  if (tool === 'hl' || RECT_TOOLS.includes(tool)) {
+    const a: Ann = { id: uid(), page: i, kind: 'hl', x, y, w: 0, h: 0, color: tool === 'hl' ? prefs.hl : '#3B82F6' };
     act = { mode: 'hl', a, p: i, sx: x, sy: y, ox: x, oy: y, ow: 0, oh: 0, moved: false, snapped: false };
     ov.setPointerCapture(ev.pointerId);
   } else if (tool === 'pen') {
@@ -726,7 +753,7 @@ pagesEl.addEventListener('pointermove', (ev) => {
     a.w = Math.min(maxW, Math.max(act.sx, x)) - a.x;
     // výška riadku podľa ťahu; pri vodorovnom ťahu použijeme výšku riadku textu
     const dy = Math.abs(y - act.sy);
-    if (dy < 9) {
+    if (dy < 9 && tool === 'hl') {
       a.y = act.sy - 7;
       a.h = 14;
     } else {
@@ -772,9 +799,9 @@ pagesEl.addEventListener('pointermove', (ev) => {
     act.moved = true;
     hideSelbar();
     const ratio = act.oh / act.ow;
-    const w = Math.max(20, Math.min(maxW, act.ow + (x - act.sx)));
+    const w = Math.max(a.kind === 'box' ? 6 : 20, Math.min(maxW, act.ow + (x - act.sx)));
     a.w = w;
-    a.h = w * ratio;
+    a.h = a.kind === 'box' ? Math.max(4, act.oh + (y - act.sy)) : w * ratio;
     drawPage(act.p);
   }
 });
@@ -782,6 +809,14 @@ pagesEl.addEventListener('pointermove', (ev) => {
 function endAct() {
   if (!act) return;
   const a = act.a;
+  if (act.mode === 'hl' && act.moved && tool && RECT_TOOLS.includes(tool)) {
+    const p = act.p;
+    anns = anns.filter((q) => q.id !== a.id);
+    if (a.w >= 4 && a.h >= 4) rectTool(tool, a);
+    else drawPage(p);
+    act = null;
+    return;
+  }
   if ((act.mode === 'hl' || act.mode === 'ink') && act.moved) {
     anns = anns.filter((q) => q.id !== a.id);
     undoStack.push(JSON.stringify({ anns, formVals }));
@@ -1059,6 +1094,7 @@ $('mMenu').addEventListener('click', (e) => {
   if (a === 'discard') {
     anns = [];
     formVals = {};
+    wm = null;
     undoStack.length = 0;
     dirty = false;
     if (bytes) loadBytes(bytes);
@@ -1102,6 +1138,165 @@ function b64(u8: Uint8Array) {
 }
 const WINANSI = /[^\x20-\x7E\xA0-\xFF\n€]/g;
 
+// ---------- guma, mozaika, prepis textu ----------
+/** Výrez vykreslenej strany (v bodoch strany) ako canvas. */
+function pageCut(i: number, a: { x: number; y: number; w: number; h: number }) {
+  const p = pages[i];
+  const k = p.canvas.width / p.vp1.width;
+  const sx = Math.max(0, Math.round(a.x * k)), sy = Math.max(0, Math.round(a.y * k));
+  const sw = Math.max(1, Math.min(p.canvas.width - sx, Math.round(a.w * k))), sh = Math.max(1, Math.min(p.canvas.height - sy, Math.round(a.h * k)));
+  const c = document.createElement('canvas');
+  c.width = sw;
+  c.height = sh;
+  c.getContext('2d')!.drawImage(p.canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+  return c;
+}
+const toHex = (r: number, g: number, b: number) => '#' + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+/** Farba papiera okolo obdĺžnika (medián okraja) a najtmavšia farba vnútri (farba písma). */
+function sampleColors(i: number, a: Ann) {
+  const pad = 3;
+  const c = pageCut(i, { x: a.x - pad, y: a.y - pad, w: a.w + pad * 2, h: a.h + pad * 2 });
+  const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+  const edge: number[][] = [];
+  const all: number[][] = [];
+  const bw = Math.max(1, Math.round(c.width * 0.04)), bh = Math.max(1, Math.round(c.height * 0.08));
+  for (let y = 0; y < c.height; y += 1)
+    for (let x = 0; x < c.width; x += 1) {
+      const j = (y * c.width + x) * 4;
+      const px = [d[j], d[j + 1], d[j + 2]];
+      if (x < bw || y < bh || x >= c.width - bw || y >= c.height - bh) edge.push(px);
+      else if ((x + y) % 2 === 0) all.push(px);
+    }
+  const lum = (q: number[]) => q[0] * 0.299 + q[1] * 0.587 + q[2] * 0.114;
+  const med = (l: number[][]) => {
+    const s2 = [...l].sort((p, q) => lum(p) - lum(q));
+    return s2[Math.floor(s2.length * 0.6)] ?? [255, 255, 255];
+  };
+  const bg = med(edge.length ? edge : all);
+  const dark = [...all].sort((p, q) => lum(p) - lum(q));
+  const ink = dark.length ? dark[Math.floor(dark.length * 0.03)] : [20, 20, 20];
+  const inkHex = lum(bg) - lum(ink) < 60 ? '#111111' : toHex(ink[0] * 0.8, ink[1] * 0.8, ink[2] * 0.8);
+  return { bg: toHex(bg[0], bg[1], bg[2]), ink: inkHex };
+}
+function rectTool(t: string, a: Ann) {
+  const i = a.page;
+  snap();
+  if (t === 'erase') {
+    const { bg } = sampleColors(i, a);
+    anns.push({ id: uid(), page: i, kind: 'box', x: a.x, y: a.y, w: a.w, h: a.h, color: bg });
+    markDirty();
+    drawPage(i);
+  } else if (t === 'mosaic') {
+    const c = pageCut(i, a);
+    const cell = Math.max(6, Math.round(Math.min(c.width, c.height) / 7));
+    const sm = document.createElement('canvas');
+    sm.width = Math.max(1, Math.round(c.width / cell));
+    sm.height = Math.max(1, Math.round(c.height / cell));
+    sm.getContext('2d')!.drawImage(c, 0, 0, sm.width, sm.height);
+    const out = document.createElement('canvas');
+    out.width = c.width;
+    out.height = c.height;
+    const g = out.getContext('2d')!;
+    g.imageSmoothingEnabled = false;
+    g.drawImage(sm, 0, 0, out.width, out.height);
+    anns.push({ id: uid(), page: i, kind: 'img', x: a.x, y: a.y, w: a.w, h: a.h, color: '', src: out.toDataURL('image/png') });
+    markDirty();
+    drawPage(i);
+  } else if (t === 'retext') {
+    const { bg, ink } = sampleColors(i, a);
+    setTool(null);
+    anns.push({ id: uid(), page: i, kind: 'box', x: a.x - 1, y: a.y - 1, w: a.w + 2, h: a.h + 2, color: bg });
+    const size = Math.max(6, Math.min(48, a.h * 0.72));
+    const tx: Ann = { id: uid(), page: i, kind: 'text', x: a.x, y: a.y + (a.h - size * 1.2) / 2, w: 10, h: size * 1.2, color: ink, size, text: '' };
+    anns.push(tx);
+    sel = tx.id;
+    markDirty();
+    drawPage(i);
+    setTimeout(() => editText(tx), 30);
+  }
+}
+
+// ---------- pečiatka: odstránenie bieleho pozadia ----------
+function stampify(src: string): Promise<{ src: string; w: number; h: number }> {
+  return new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, 900 / Math.max(im.naturalWidth, im.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(im.naturalWidth * k);
+      c.height = Math.round(im.naturalHeight * k);
+      const g = c.getContext('2d')!;
+      g.drawImage(im, 0, 0, c.width, c.height);
+      const id = g.getImageData(0, 0, c.width, c.height);
+      const d = id.data;
+      const L: number[] = [];
+      for (let j = 0; j < d.length; j += 4) L.push(d[j] * 0.299 + d[j + 1] * 0.587 + d[j + 2] * 0.114);
+      const srt = [...L].sort((a, b) => a - b);
+      const paper = srt[Math.floor(srt.length * 0.85)];
+      const ink = srt[Math.floor(srt.length * 0.03)];
+      const span = Math.max(30, paper - ink);
+      let minX = c.width, minY = c.height, maxX = 0, maxY = 0;
+      for (let p = 0, j = 0; p < L.length; p++, j += 4) {
+        const a = Math.max(0, Math.min(1, (paper - 12 - L[p]) / (span * 0.6)));
+        d[j + 3] = Math.round(a * 255);
+        // sýtejšia farba atramentu
+        d[j] = Math.max(0, d[j] * 0.85);
+        d[j + 1] = Math.max(0, d[j + 1] * 0.85);
+        d[j + 2] = Math.max(0, d[j + 2] * 0.85);
+        if (a > 0.3) {
+          const x = p % c.width, y = (p / c.width) | 0;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+      g.putImageData(id, 0, 0);
+      if (maxX <= minX || maxY <= minY) return res({ src: c.toDataURL('image/png'), w: c.width, h: c.height });
+      const m = 6;
+      const x0 = Math.max(0, minX - m), y0 = Math.max(0, minY - m), w = Math.min(c.width - x0, maxX - minX + m * 2), h = Math.min(c.height - y0, maxY - minY + m * 2);
+      const o = document.createElement('canvas');
+      o.width = w;
+      o.height = h;
+      o.getContext('2d')!.drawImage(c, x0, y0, w, h, 0, 0, w, h);
+      res({ src: o.toDataURL('image/png'), w, h });
+    };
+    im.onerror = () => rej(new Error('img'));
+    im.src = src;
+  });
+}
+
+// ---------- vodotlač ----------
+let wm: { text: string; color: string } | null = null;
+function openWm() {
+  ($('wmTxt') as HTMLInputElement).value = wm?.text ?? tr('KÓPIA');
+  $('mWm').classList.add('on');
+  setTimeout(() => $('wmTxt').focus(), 60);
+}
+$('wmCancel').onclick = () => $('mWm').classList.remove('on');
+$('wmOff').onclick = () => {
+  $('mWm').classList.remove('on');
+  if (!wm) return;
+  snap();
+  wm = null;
+  markDirty();
+  drawAll();
+};
+$('wmOk').onclick = () => {
+  const v = ($('wmTxt') as HTMLInputElement).value.trim();
+  $('mWm').classList.remove('on');
+  if (!v) return;
+  snap();
+  wm = { text: v, color: (document.querySelector('#wmCol .dot.on') as HTMLElement | null)?.dataset.c ?? '#D84343' };
+  markDirty();
+  drawAll();
+};
+$('wmCol').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest('.dot') as HTMLElement | null;
+  if (!b) return;
+  document.querySelectorAll('#wmCol .dot').forEach((x) => x.classList.toggle('on', x === b));
+});
+
 async function buildPdf(): Promise<Uint8Array> {
   const doc = await PDFDocument.load(bytes!, { ignoreEncryption: true });
   doc.registerFontkit(fontkit);
@@ -1119,7 +1314,7 @@ async function buildPdf(): Promise<Uint8Array> {
     }
     return fonts[k];
   };
-  const needsText = anns.some((a) => a.kind === 'text') || Object.keys(formVals).length > 0;
+  const needsText = anns.some((a) => a.kind === 'text') || Object.keys(formVals).length > 0 || !!wm;
   if (needsText) await getFont(false);
   const clean = (t: string) => (custom ? t : t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(WINANSI, '?'));
   const imgCache = new Map<string, any>();
@@ -1155,6 +1350,10 @@ async function buildPdf(): Promise<Uint8Array> {
       }
       const o = P(a.x, a.y + a.h);
       page.drawImage(img, { x: o.x, y: o.y, width: a.w, height: a.h, rotate: degrees(rot) });
+    } else if (a.kind === 'box') {
+      const p1 = P(a.x, a.y);
+      const p2 = P(a.x + a.w, a.y + a.h);
+      page.drawRectangle({ x: Math.min(p1.x, p2.x), y: Math.min(p1.y, p2.y), width: Math.abs(p2.x - p1.x), height: Math.abs(p2.y - p1.y), color: hex(a.color) });
     } else if (a.kind === 'note') {
       const p1 = P(a.x, a.y);
       const p2 = P(a.x + a.w, a.y + a.h);
@@ -1180,6 +1379,21 @@ async function buildPdf(): Promise<Uint8Array> {
         AP: { N: apRef },
       });
       page.node.addAnnot(doc.context.register(annot));
+    }
+  }
+  // vodotlač na každej strane
+  if (wm) {
+    const f = await getFont(true);
+    const t = clean(wm.text);
+    for (const page of doc.getPages()) {
+      const { width, height } = page.getSize();
+      const size = (Math.min(width, height) / Math.max(4, wm.text.length)) * 1.25;
+      const tw = f.widthOfTextAtSize(t, size);
+      const ang = Math.atan2(height, width);
+      const cx = width / 2, cy = height / 2;
+      const x = cx - (Math.cos(ang) * tw) / 2 + (Math.sin(ang) * size * 0.35);
+      const y = cy - (Math.sin(ang) * tw) / 2 - (Math.cos(ang) * size * 0.35);
+      page.drawText(t, { x, y, size, font: f, color: hex(wm.color), opacity: 0.22, rotate: degrees((ang * 180) / Math.PI) });
     }
   }
   // formulár
@@ -1252,6 +1466,8 @@ async function saveThen(then: string) {
       await loadBytes(b);
       if (m.tool === 'sign') openSign();
       else if (m.tool === 'img') post({ type: 'pickImage' });
+      else if (m.tool === 'stamp') post({ type: 'pickImage', stamp: true });
+      else if (m.tool === 'watermark') openWm();
       else if (m.tool && TOOLS.some((t) => t.k === m.tool)) setTool(m.tool);
       renderBar();
     } catch (e) {
@@ -1259,7 +1475,8 @@ async function saveThen(then: string) {
       else post({ type: 'error', message: 'PDF sa nepodarilo otvoriť: ' + String((e as any)?.message ?? e) });
     }
   } else if (m.type === 'image') {
-    placeImage(m.dataUrl, false, m.w, m.h);
+    if (m.stamp) stampify(m.dataUrl).then((r) => placeImage(r.src, true, r.w, r.h)).catch(() => placeImage(m.dataUrl, false, m.w, m.h));
+    else placeImage(m.dataUrl, false, m.w, m.h);
   } else if (m.type === 'name') {
     name = m.name;
     $('tName').textContent = name;
