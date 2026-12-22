@@ -152,7 +152,15 @@ class SkenkoNativeModule : Module() {
     Name("SkenkoNative")
 
     // ---- prezentácia na druhej obrazovke ----
-    Events("onExternalDisplay")
+    Events("onExternalDisplay", "onDictation")
+
+    // ---- diktovanie ----
+    Function("dictationAvailable") { try { Dictation.available(ctx()) } catch (_: Exception) { false } }
+    AsyncFunction("dictationStart") { lang: String ->
+      Dictation.start(ctx(), lang) { e -> sendEvent("onDictation", e) }
+    }.runOnQueue(Queues.MAIN)
+    AsyncFunction("dictationFinish") { Dictation.finish() }.runOnQueue(Queues.MAIN)
+    AsyncFunction("dictationStop") { Dictation.stop() }.runOnQueue(Queues.MAIN)
     OnStartObserving("onExternalDisplay") {
       try {
         SlideDisplay.listen(ctx()) { on -> sendEvent("onExternalDisplay", mapOf("on" to on)) }

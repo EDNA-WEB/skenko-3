@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 /** Identita SKENKO – spoločný rám (rohy skenera) + vnútorný znak modulu. */
-export type BrandKey = 'suite' | 'scan' | 'text' | 'sheets' | 'slides' | 'pdf';
+export type BrandKey = 'suite' | 'scan' | 'text' | 'sheets' | 'slides' | 'pdf' | 'notes';
 
 export const BRAND: Record<BrandKey, { bg: [string, string]; fg: string; name: string }> = {
   suite: { bg: ['#FFD43B', '#FFC40C'], fg: '#141414', name: '3' },
@@ -12,6 +12,7 @@ export const BRAND: Record<BrandKey, { bg: [string, string]; fg: string; name: s
   sheets: { bg: ['#28A161', '#157240'], fg: '#FFFFFF', name: 'Sheets' },
   slides: { bg: ['#FF9A3D', '#D9600B'], fg: '#FFFFFF', name: 'Slides' },
   pdf: { bg: ['#F25557', '#C9252B'], fg: '#FFFFFF', name: 'PDF' },
+  notes: { bg: ['#9468F2', '#5B34C4'], fg: '#FFFFFF', name: 'Notes' },
 };
 
 export const FRAME = 'M26 41V35a9 9 0 0 1 9-9h6M59 26h6a9 9 0 0 1 9 9v6M74 59v6a9 9 0 0 1-9 9h-6M41 74h-6a9 9 0 0 1-9-9v-6';
@@ -47,8 +48,17 @@ export function Glyph({ k, fg, dark }: { k: BrandKey; fg: string; dark?: boolean
           <Path d="M50 56.5v6M43.5 63.5h13" stroke={fg} strokeWidth={4.4} strokeLinecap="round" />
         </>
       );
+    case 'notes': {
+      const k2 = fg === '#FFFFFF' ? '#6E45D8' : '#FFFFFF';
+      return (
+        <>
+          <Rect x={37} y={35.5} width={26} height={29} rx={4} fill={fg} />
+          <Path d="M42.5 44h15M42.5 50h15M42.5 56h8.5" stroke={k2} strokeWidth={3.2} strokeLinecap="round" />
+        </>
+      );
+    }
     case 'suite': {
-      const c = dark ? ['#FFCC1A', '#5B93F5', '#34B872', '#F7913F', '#F45B5E'] : ['#141414', '#2F6FE4', '#1D8A4C', '#EE7A1B', '#E5383B'];
+      const c = dark ? ['#FFCC1A', '#5B93F5', '#34B872', '#F7913F', '#F45B5E', '#A685F7'] : ['#141414', '#2F6FE4', '#1D8A4C', '#EE7A1B', '#E5383B', '#7B4FE0'];
       return (
         <>
           {[37.5, 43.25, 49, 54.75, 60.5].map((y, i) => (
@@ -68,6 +78,7 @@ const INVERSE: Record<BrandKey, { bg: [string, string]; fg: string }> = {
   sheets: { bg: ['#FFFFFF', '#E7F5EC'], fg: '#157240' },
   slides: { bg: ['#FFFFFF', '#FFF1E5'], fg: '#D9600B' },
   pdf: { bg: ['#FFFFFF', '#FDECEC'], fg: '#C9252B' },
+  notes: { bg: ['#FFFFFF', '#F1ECFE'], fg: '#5B34C4' },
 };
 
 export function BrandIcon({ k, size = 40, radius = 0.27, dark, inverse }: { k: BrandKey; size?: number; radius?: number; dark?: boolean; inverse?: boolean }) {

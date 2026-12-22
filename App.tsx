@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, BackHandler, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, BackHandler, Pressable, StyleSheet, View , AppState } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as Clipboard from 'expo-clipboard';
 import { listenIncoming } from './src/incoming';
@@ -39,6 +39,9 @@ import PdfHome, { openPdfFlow } from './src/screens/PdfHome';
 import PdfEditor from './src/screens/PdfEditor';
 import Scanner from './src/screens/Scanner';
 import SheetsHome, { importSheet, newSheetFile } from './src/screens/SheetsHome';
+import NotesHome, { newNote } from './src/screens/NotesHome';
+import NoteEditor from './src/screens/NoteEditor';
+import { flushNotes, loadNotes } from './src/notes';
 import SlidesHome, { importSlides, newSlidesFile } from './src/screens/SlidesHome';
 import { usePresenting } from './src/presenting';
 
@@ -112,7 +115,11 @@ function Root() {
   const [showOnb, setShowOnb] = useState(!UI.onboarded);
 
   useEffect(() => {
-    Promise.all([loadStore(), loadOffice()]).finally(() => setReady(true));
+    const sub = AppState.addEventListener('change', (st) => st !== 'active' && flushNotes());
+    return () => sub.remove();
+  }, []);
+  useEffect(() => {
+    Promise.all([loadStore(), loadOffice(), loadNotes()]).finally(() => setReady(true));
   }, []);
 
   // súbory otvorené z iných appiek (e-mail, WhatsApp, Súbory)
@@ -152,6 +159,7 @@ function Root() {
   else if (top.name === 'idPhoto') screen = <IdPhoto />;
   else if (top.name === 'pdfEditor') screen = <PdfEditor key={top.id} id={top.id} tool={top.tool} />;
   else if (top.name === 'sheetEditor') screen = <TextEditor key={top.id} id={top.id} kind="sheets" then={top.then} />;
+  else if (top.name === 'noteEditor') screen = <NoteEditor key={top.id} id={top.id} start={top.start} />;
   else if (top.name === 'slidesEditor') screen = <TextEditor key={top.id} id={top.id} kind="slides" />;
   else if (navState.tab === 'files') screen = <Files />;
   else if (navState.tab === 'search') screen = <Files search />;
@@ -163,10 +171,11 @@ function Root() {
   else if (mod === 'sheets') screen = <SheetsHome />;
   else if (mod === 'slides') screen = <SlidesHome />;
   else if (mod === 'pdf') screen = <PdfHome />;
+  else if (mod === 'notes') screen = <NotesHome />;
   else screen = <Home />;
 
   const showTabs = top.name === 'tabs';
-  const fullBleed = top.name === 'textEditor' || top.name === 'sheetEditor' || top.name === 'slidesEditor' || top.name === 'pdfEditor' || top.name === 'scanner';
+  const fullBleed = top.name === 'noteEditor' || top.name === 'textEditor' || top.name === 'sheetEditor' || top.name === 'slidesEditor' || top.name === 'pdfEditor' || top.name === 'scanner';
   const topColor = top.name === 'textEditor' ? '#3F7BEE' : top.name === 'sheetEditor' ? '#239A5A' : top.name === 'slidesEditor' ? (presenting ? '#000000' : '#F2862A') : top.name === 'scanner' ? '#101214' : null;
 
   const actions: CreateAction[] = (() => {
@@ -179,12 +188,13 @@ function Root() {
     const xlsx: CreateAction = { key: 'xlsx', m: 'sheets', label: 'Otvoriť tabuľku Excel', sub: '.xlsx alebo .csv z telefónu', icon: createIcons.import(), onPress: () => { nav.module('sheets'); importSheet(); } };
     const slides: CreateAction = { key: 'slides', m: 'slides', label: 'Nová prezentácia', sub: 'snímky, motívy a prezentovanie ako v PowerPointe', icon: createIcons.slides(), onPress: () => { nav.module('slides'); newSlidesFile(); } };
     const pptx: CreateAction = { key: 'pptx', m: 'slides', label: 'Otvoriť PowerPoint', sub: '.pptx z telefónu', icon: createIcons.import(), onPress: () => { nav.module('slides'); importSlides(); } };
+    const note: CreateAction = { key: 'note', m: 'notes', label: 'Nová poznámka', sub: 'text, zoznam úloh, fotky a nahrávky', icon: createIcons.notes(), onPress: () => newNote() };
     if (mod === 'slides') return [slides, pptx, scan];
     if (mod === 'text') return [text, docx, scan];
     if (mod === 'sheets') return [sheet, xlsx, text, scan];
     if (mod === 'scan') return [scan, text];
     if (mod === 'pdf') return [pdf, sign, scan];
-    return [scan, text, sheet, slides, pdf, docx, xlsx, pptx];
+    return [scan, text, sheet, slides, pdf, note, docx, xlsx, pptx];
   })();
 
   return (
@@ -194,7 +204,7 @@ function Root() {
       <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: showTabs || fullBleed ? (fullBleed ? insets.bottom : 0) : insets.bottom, backgroundColor: C.bg }}>
         {screen}
       </View>
-      {showTabs && navState.tab === 'home' && (
+      {showTabs && navState.tab === 'home' && mod !== 'notes' && (
         <Pressable onPress={() => nav.create(true)} style={({ pressed }) => [st.fab, { bottom: insets.bottom + 100 }, pressed && { transform: [{ scale: 0.94 }] }]}>
           <Plus size={30} color="#111" strokeWidth={2.4} />
         </Pressable>

@@ -1,6 +1,6 @@
-import { FileText, ScanLine, Sheet, FileType2, Presentation } from 'lucide-react-native';
+import { FileText, ScanLine, Sheet, FileType2, Presentation, NotebookPen } from 'lucide-react-native';
 
-export type ModuleKey = 'scan' | 'text' | 'sheets' | 'slides' | 'pdf';
+export type ModuleKey = 'scan' | 'text' | 'sheets' | 'slides' | 'pdf' | 'notes';
 
 export const MODULES: Record<
   ModuleKey,
@@ -56,6 +56,16 @@ export const MODULES: Record<
     desc: 'Čítanie, vytváranie a úpravy PDF súborov',
     Icon: FileType2,
   },
+  notes: {
+    key: 'notes',
+    name: 'Notes',
+    color: '#7B4FE0',
+    soft: '#F1ECFE',
+    fg: '#FFFFFF',
+    dark: '#5B34C4',
+    desc: 'Rýchle poznámky, zoznamy, diktafón a diktovanie',
+    Icon: NotebookPen,
+  },
 };
 
-export const MODULE_ORDER: ModuleKey[] = ['scan', 'text', 'sheets', 'slides', 'pdf'];
+export const MODULE_ORDER: ModuleKey[] = ['scan', 'text', 'sheets', 'slides', 'pdf', 'notes'];

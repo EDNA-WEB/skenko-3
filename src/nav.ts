@@ -19,6 +19,7 @@ export type Route =
   | { name: 'textEditor'; id: string; then?: 'pdf' }
   | { name: 'sheetEditor'; id: string; then?: 'pdf' }
   | { name: 'slidesEditor'; id: string }
+  | { name: 'noteEditor'; id: string; start?: 'rec' | 'dict' }
   | { name: 'pdfEditor'; id: string; tool?: string }
   | { name: 'scanner' }
   | { name: 'ocrResult' }

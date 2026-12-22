@@ -17,11 +17,9 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "blockedPermissions": [
-        "android.permission.RECORD_AUDIO"
-      ],
       "permissions": [
-        "android.permission.CAMERA"
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
       ],
       "intentFilters": [
         {
@@ -95,14 +93,13 @@
         {
           "photosPermission": "SKENKO potrebuje prístup k fotkám, aby si mohol vložiť obrázok do dokumentu.",
           "cameraPermission": "SKENKO potrebuje fotoaparát na vloženie fotky do dokumentu.",
-          "microphonePermission": false
+          "microphonePermission": "SKENKO používa mikrofón na nahrávanie a diktovanie poznámok."
         }
       ],
       [
         "expo-camera",
         {
           "cameraPermission": "SKENKO používa fotoaparát na skenovanie dokumentov.",
-          "recordAudioAndroid": false,
           "barcodeScannerEnabled": false
         }
       ],
@@ -116,6 +113,15 @@
               "arm64-v8a"
             ]
           }
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "SKENKO používa mikrofón na nahrávanie a diktovanie poznámok.",
+          "recordAudioAndroid": true,
+          "enableBackgroundRecording": true,
+          "enableBackgroundPlayback": false
         }
       ]
     ]

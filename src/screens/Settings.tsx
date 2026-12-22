@@ -8,6 +8,7 @@ import { reloadAppAsync } from 'expo';
 import { T } from '../components/ui';
 import { deleteAll, formatSize, setSettings, useSettings, useStore } from '../store';
 import { deleteAllOffice, useOffice } from '../files';
+import { deleteAllNotes } from '../notes';
 
 const PRIVACY_EN = `SKENKO 3 requires no sign-up, collects no personal data and contains no ads or tracking.
 
@@ -81,7 +82,7 @@ export default function Settings() {
         onPress={() =>
           Alert.alert('Zmazať všetky súbory?', 'Zmažú sa skeny, dokumenty aj tabuľky. Táto akcia sa nedá vrátiť.', [
             { text: 'Nie' },
-            { text: 'Zmazať všetko', style: 'destructive', onPress: () => { deleteAll(); deleteAllOffice(); } },
+            { text: 'Zmazať všetko', style: 'destructive', onPress: () => { deleteAll(); deleteAllOffice(); deleteAllNotes(); } },
           ])
         }
       >

@@ -57,3 +57,30 @@ export function externalEval(js: string): Promise<void> {
 export function hideExternal(): Promise<void> {
   return Native?.hideExternal ? Native.hideExternal() : Promise.resolve();
 }
+
+// ---- diktovanie (rozpoznávanie reči v Androide) ----
+export type DictEvent = { type: 'ready' | 'rms' | 'partial' | 'final' | 'error'; text?: string; rms?: number; code?: number };
+export function dictationAvailable(): boolean {
+  try {
+    return !!Native?.dictationAvailable?.();
+  } catch {
+    return false;
+  }
+}
+export function onDictation(cb: (e: DictEvent) => void): { remove: () => void } {
+  try {
+    const sub = Native.addListener('onDictation', cb);
+    return { remove: () => sub.remove() };
+  } catch {
+    return { remove: () => {} };
+  }
+}
+export function dictationStart(lang: string): Promise<boolean> {
+  return Native?.dictationStart ? Native.dictationStart(lang) : Promise.resolve(false);
+}
+export function dictationFinish(): Promise<void> {
+  return Native?.dictationFinish ? Native.dictationFinish() : Promise.resolve();
+}
+export function dictationStop(): Promise<void> {
+  return Native?.dictationStop ? Native.dictationStop() : Promise.resolve();
+}

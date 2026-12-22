@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
-import { ArrowUpRight, Camera, ChevronRight, FileDown, FilePlus2, Plus, Search, Settings, TablePropertiesIcon } from 'lucide-react-native';
+import { ArrowUpRight, Camera, ChevronRight, FileDown, FilePlus2, Plus, Search, Settings, TablePropertiesIcon, NotebookPen } from 'lucide-react-native';
 import { C, F } from '../theme';
 import { T } from '../components/ui';
 import { ModLogo } from '../components/modui';
@@ -9,10 +9,13 @@ import { BrandIcon, FRAME } from '../brand/Logo';
 import { MODULES, ModuleKey } from '../modules';
 import { formatDate, useStore } from '../store';
 import { useOffice } from '../files';
-import { nav, scanNew } from '../nav';
+import { nav, officeRoute, scanNew } from '../nav';
 import { openPdfFlow } from './PdfHome';
 import { newTextDoc } from './TextHome';
 import { newSheetFile } from './SheetsHome';
+import { newSlidesFile } from './SlidesHome';
+import { newNote } from './NotesHome';
+import { useNotes } from '../notes';
 
 type Recent = { m: ModuleKey; name: string; t: number; meta: string; open: () => void };
 
@@ -50,12 +53,14 @@ const plural = (n: number, one: string, few: string, many: string) => (n === 1 ?
 export default function Hub() {
   const scans = useStore();
   const office = useOffice();
+  const notes = useNotes();
   const counts: Record<ModuleKey, number> = {
     scan: scans.filter((d) => d.kind === 'scan').length,
     text: office.filter((f) => f.kind === 'text').length,
     sheets: office.filter((f) => f.kind === 'sheets').length,
     slides: office.filter((f) => f.kind === 'slides').length,
     pdf: scans.length,
+    notes: notes.length,
   };
   const recent: Recent[] = [
     ...scans.map((d) => ({
@@ -80,7 +85,7 @@ export default function Hub() {
       meta: f.kind === 'sheets' ? plural(f.sheets ?? 1, 'hárok', 'hárky', 'hárkov') : plural(f.pages ?? 1, 'strana', 'strany', 'strán'),
       open: () => {
         nav.module(f.kind);
-        nav.push(f.kind === 'text' ? { name: 'textEditor', id: f.id } : { name: 'sheetEditor', id: f.id });
+        nav.push(officeRoute(f.kind, f.id));
       },
     })),
   ]
@@ -91,7 +96,7 @@ export default function Hub() {
     { label: 'Nový sken', Icon: Camera, m: 'scan' as ModuleKey, on: () => { nav.module('scan'); scanNew(); } },
     { label: 'Nový dokument', Icon: FilePlus2, m: 'text' as ModuleKey, on: () => { nav.module('text'); newTextDoc(); } },
     { label: 'Nová tabuľka', Icon: TablePropertiesIcon, m: 'sheets' as ModuleKey, on: () => { nav.module('sheets'); newSheetFile(); } },
-    { label: 'Otvoriť PDF', Icon: FileDown, m: 'pdf' as ModuleKey, on: () => { nav.module('pdf'); openPdfFlow(); } },
+    { label: 'Rýchla poznámka', Icon: NotebookPen, m: 'notes' as ModuleKey, on: () => newNote() },
   ];
 
   return (
@@ -144,11 +149,12 @@ export default function Hub() {
         </View>
       </Pressable>
 
-      {/* Text + Sheets */}
-      <View style={st.duo}>
-        {(['text', 'sheets'] as const).map((k) => {
+      {/* Text + Sheets, Slides + Notes */}
+      {([['text', 'sheets'], ['slides', 'notes']] as const).map((pair) => (
+      <View style={st.duo} key={pair[0]}>
+        {pair.map((k) => {
           const M = MODULES[k];
-          const g = k === 'text' ? ['#4A86F2', '#1F52C7'] : ['#2AA565', '#106B3A'];
+          const g = ({ text: ['#4A86F2', '#1F52C7'], sheets: ['#2AA565', '#106B3A'], slides: ['#FF9A3D', '#D4590A'], notes: ['#9468F2', '#5631BE'] } as const)[k];
           return (
             <Pressable key={k} onPress={() => nav.module(k)} style={({ pressed }) => [st.tile, pressed && st.pressed]}>
               <Bg id={`h${k}`} from={g[0]} to={g[1]} mark markColor="rgba(255,255,255,.09)" markSize={170} />
@@ -159,17 +165,17 @@ export default function Hub() {
                   style={st.plus}
                   onPress={() => {
                     nav.module(k);
-                    k === 'text' ? newTextDoc() : newSheetFile();
+                    k === 'text' ? newTextDoc() : k === 'sheets' ? newSheetFile() : k === 'slides' ? newSlidesFile() : newNote();
                   }}
                 >
                   <Plus size={18} color="#fff" strokeWidth={2.6} />
                 </Pressable>
               </View>
               <T style={st.tileTitle}>{M.name}</T>
-              <T style={st.tileSub}>{k === 'text' ? 'Zmluvy, ponuky, listy' : 'Rozpočty, výkazy, grafy'}</T>
+              <T style={st.tileSub}>{({ text: 'Zmluvy, ponuky, listy', sheets: 'Rozpočty, výkazy, grafy', slides: 'Prezentácie pre klientov', notes: 'Poznámky, zoznamy, diktafón' } as const)[k]}</T>
               <View style={st.tileFoot}>
                 <T style={{ color: '#fff', fontFamily: F.b, fontSize: 12.5 }}>
-                  {k === 'text' ? plural(counts.text, 'dokument', 'dokumenty', 'dokumentov') : plural(counts.sheets, 'tabuľka', 'tabuľky', 'tabuliek')}
+                  {k === 'text' ? plural(counts.text, 'dokument', 'dokumenty', 'dokumentov') : k === 'sheets' ? plural(counts.sheets, 'tabuľka', 'tabuľky', 'tabuliek') : k === 'slides' ? plural(counts.slides, 'prezentácia', 'prezentácie', 'prezentácií') : plural(counts.notes, 'poznámka', 'poznámky', 'poznámok')}
                 </T>
                 <ArrowUpRight size={16} color="#fff" strokeWidth={2.4} />
               </View>
@@ -177,6 +183,7 @@ export default function Hub() {
           );
         })}
       </View>
+      ))}
 
       {/* PDF */}
       <Pressable onPress={() => nav.module('pdf')} style={({ pressed }) => [st.wide, pressed && st.pressed]}>
