@@ -108,7 +108,7 @@ export default function Hub() {
         <View style={{ flex: 1 }}>
           <T style={st.hello}>{greeting()}</T>
           <T style={st.nm}>
-            SKENKO <T style={[st.nm, { color: '#E8B400' }]}>3</T>
+            SCANKO <T style={[st.nm, { color: '#E8B400' }]}>3</T>
           </T>
         </View>
         <Pressable style={st.round} hitSlop={6} onPress={() => nav.tab('settings')}>
@@ -130,7 +130,7 @@ export default function Hub() {
             <T style={{ color: '#141414', fontFamily: F.b, fontSize: 12 }}>{plural(counts.scan, 'dokument', 'dokumenty', 'dokumentov')}</T>
           </View>
         </View>
-        <T style={st.heroTitle}>SKENKO Scan</T>
+        <T style={st.heroTitle}>SCANKO Scan</T>
         <T style={st.heroSub}>Skenuj papiere do PDF, rozpoznaj každé slovo a uprav hotové PDF.</T>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
           <Pressable

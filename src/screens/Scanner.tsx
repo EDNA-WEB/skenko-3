@@ -20,7 +20,7 @@ import { nav } from '../nav';
 
 const Y = '#FFCC1A';
 
-/** Rohy rámu ako v logu SKENKO (A4 na výšku). */
+/** Rohy rámu ako v logu SCANKO (A4 na výšku). */
 function corners(w: number, h: number) {
   const L = 42, r = 16, i = 3;
   const a = w - i, b = h - i;
@@ -412,14 +412,14 @@ export default function Scanner() {
             }} animateShutter={false} />
           ) : (
             <View style={st.perm}>
-              <T style={{ color: '#fff', fontFamily: F.xb, fontSize: 20, textAlign: 'center' }}>SKENKO potrebuje fotoaparát</T>
+              <T style={{ color: '#fff', fontFamily: F.xb, fontSize: 20, textAlign: 'center' }}>SCANKO potrebuje fotoaparát</T>
               <T style={{ color: 'rgba(255,255,255,.7)', textAlign: 'center', marginTop: 8, lineHeight: 20 }}>Fotoaparát sa používa iba na skenovanie dokumentov. Fotky ostávajú len v tvojom telefóne.</T>
               <Pressable onPress={() => requestPerm()} style={st.permBtn}>
                 <T style={{ fontFamily: F.b, color: '#111' }}>Povoliť fotoaparát</T>
               </Pressable>
             </View>
           )}
-          {/* rám – značka SKENKO */}
+          {/* rám – značka SCANKO */}
           {camOk && live && camSize.w > 0 && (
             <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width={camSize.w} height={camSize.h}>
               <Polygon points={live.map((p) => `${p.x * camSize.w},${p.y * camSize.h}`).join(' ')} fill={Y} fillOpacity={0.12} stroke={Y} strokeWidth={3} strokeLinejoin="round" />

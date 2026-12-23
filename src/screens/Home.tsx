@@ -202,7 +202,7 @@ export default function Home() {
               <FolderPlus size={22} color={C.ink} strokeWidth={2} />
               <View style={{ flex: 1 }}>
                 <T style={{ fontFamily: F.b, fontSize: 14.5 }}>Pridať priečinok z telefónu</T>
-                <T style={{ fontSize: 12.5, color: C.mute, marginTop: 2 }}>Vyber priečinok (napr. Stiahnuté) a SKENKO v ňom ukáže PDF, Word a Excel súbory.</T>
+                <T style={{ fontSize: 12.5, color: C.mute, marginTop: 2 }}>Vyber priečinok (napr. Stiahnuté) a SCANKO v ňom ukáže PDF, Word a Excel súbory.</T>
               </View>
             </Pressable>
           </View>

@@ -1,4 +1,4 @@
-// SKENKO Notes – rýchle poznámky, zoznamy úloh, fotky a nahrávky (všetko iba v telefóne)
+// SCANKO Notes – rýchle poznámky, zoznamy úloh, fotky a nahrávky (všetko iba v telefóne)
 import { Directory, File, Paths } from 'expo-file-system';
 import { useSyncExternalStore } from 'react';
 import { newId } from './store';
@@ -194,7 +194,7 @@ export function fmtDur(sec: number) {
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-/** HTML pre SKENKO Text (odseky, nadpisy, úlohy, fotky). */
+/** HTML pre SCANKO Text (odseky, nadpisy, úlohy, fotky). */
 export async function noteToHtml(n: Note) {
   let html = n.title.trim() ? `<h1>${esc(n.title.trim())}</h1>` : '';
   let tasks: string[] = [];
@@ -220,7 +220,7 @@ export async function noteToHtml(n: Note) {
   return html || '<p></p>';
 }
 
-/** Riadky pre SKENKO Sheets – každý odsek alebo úloha je jeden riadok. */
+/** Riadky pre SCANKO Sheets – každý odsek alebo úloha je jeden riadok. */
 export function noteToCells(n: Note) {
   const cells: Record<string, any> = {};
   const hasTasks = n.blocks.some((b) => b.t === 'task');

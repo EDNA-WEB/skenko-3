@@ -1,4 +1,4 @@
-// Udalosti z kalendára v telefóne (napr. Google kalendár) – iba na čítanie, bez prihlasovania do SKENKO.
+// Udalosti z kalendára v telefóne (napr. Google kalendár) – iba na čítanie, bez prihlasovania do SCANKO.
 import * as Cal from 'expo-calendar/legacy';
 import { CalEvent, Occ, dayStart, getPrefs } from './calendar';
 

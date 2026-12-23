@@ -1,4 +1,4 @@
-// Dátový model prezentácie SKENKO Slides.
+// Dátový model prezentácie SCANKO Slides.
 // Súradnice sú v bodoch (pt): snímka 16:9 má 960 × 540 pt (= 13,333 × 7,5 palca ako v PowerPointe).
 
 /** Farba: #RRGGBB alebo farba motívu (tx, tx2, bg, bg2, acc, acc2, mute). */

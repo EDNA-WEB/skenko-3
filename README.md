@@ -1,10 +1,10 @@
-# SKENKO 3
+# SCANKO
 
 Kancelária vo vrecku – Android appka (Expo / React Native).
 
-- **SKENKO Scan** – skenovanie do PDF, rozpoznanie textu (offline), nástroje PDF
-- **SKENKO Text** – textový editor ako Word, ukladá .docx a PDF
-- **SKENKO Sheets** – tabuľky (pripravuje sa)
+- **SCANKO Scan** – skenovanie do PDF, rozpoznanie textu (offline), nástroje PDF
+- **SCANKO Text** – textový editor ako Word, ukladá .docx a PDF
+- **SCANKO Sheets** – tabuľky (pripravuje sa)
 
 Každý push do `main` zostaví APK cez GitHub Actions a zverejní ho v sekcii **Releases**.
 

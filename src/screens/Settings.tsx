@@ -14,7 +14,7 @@ import { askPhonePermission, clearPhoneCache } from '../phoneCal';
 import { createBackup, pickBackup, restoreBackup, shareBackup } from '../backup';
 import { clearCrashes, getCrashes, logError, shareCrashReport } from '../crashlog';
 
-const PRIVACY_EN = `SKENKO 3 requires no sign-up, collects no personal data and contains no ads or tracking.
+const PRIVACY_EN = `SCANKO requires no sign-up, collects no personal data and contains no ads or tracking.
 
 • Scans, PDFs, documents, spreadsheets, presentations and notes are stored only on your phone.
 • Text recognition runs right on your phone (Google ML Kit); images are not sent anywhere.
@@ -28,7 +28,7 @@ const PRIVACY_EN = `SKENKO 3 requires no sign-up, collects no personal data and 
 Contact: matusvanberes@gmail.com
 Developed by Matúš Bereš`;
 
-const PRIVACY = `SKENKO 3 nevyžaduje registráciu, nezbiera žiadne osobné údaje a neobsahuje reklamy ani sledovanie.
+const PRIVACY = `SCANKO nevyžaduje registráciu, nezbiera žiadne osobné údaje a neobsahuje reklamy ani sledovanie.
 
 • Skeny, PDF, dokumenty, tabuľky, prezentácie a poznámky sa ukladajú iba v pamäti tvojho telefónu.
 • Rozpoznávanie textu prebieha priamo v telefóne (Google ML Kit), obrázky sa nikam neodosielajú.
@@ -42,7 +42,7 @@ const PRIVACY = `SKENKO 3 nevyžaduje registráciu, nezbiera žiadne osobné úd
 Kontakt: matusvanberes@gmail.com
 Developed by Matúš Bereš`;
 
-const PRIVACY_CS = `SKENKO 3 nevyžaduje registraci, nesbírá žádné osobní údaje a neobsahuje reklamy ani sledování.
+const PRIVACY_CS = `SCANKO nevyžaduje registraci, nesbírá žádné osobní údaje a neobsahuje reklamy ani sledování.
 
 • Skeny, PDF, dokumenty, tabulky, prezentace a poznámky se ukládají jen v paměti tvého telefonu.
 • Rozpoznávání textu probíhá přímo v telefonu (Google ML Kit), obrázky se nikam neodesílají.
@@ -56,7 +56,7 @@ const PRIVACY_CS = `SKENKO 3 nevyžaduje registraci, nesbírá žádné osobní 
 Kontakt: matusvanberes@gmail.com
 Developed by Matúš Bereš`;
 
-const PRIVACY_PL = `SKENKO 3 nie wymaga rejestracji, nie zbiera danych osobowych i nie zawiera reklam ani śledzenia.
+const PRIVACY_PL = `SCANKO nie wymaga rejestracji, nie zbiera danych osobowych i nie zawiera reklam ani śledzenia.
 
 • Skany, PDF, dokumenty, arkusze, prezentacje i notatki są zapisywane tylko w pamięci twojego telefonu.
 • Rozpoznawanie tekstu odbywa się w telefonie (Google ML Kit), obrazy nie są nigdzie wysyłane.
@@ -103,7 +103,7 @@ export default function Settings() {
       const when = new Date(p.man.created).toLocaleString(LOCALE);
       Alert.alert(
         tr('Obnoviť zo zálohy?'),
-        `${tr('Záloha z')} ${when}\n${p.man.docs} ${tr('skenov a PDF')} · ${p.man.office} ${tr('dokumentov, tabuliek a prezentácií')} · ${p.man.notes} ${tr('poznámok')} · ${formatSize(p.man.bytes)}\n\n${tr('Všetky súčasné súbory v SKENKO sa nahradia obsahom zálohy.')}`,
+        `${tr('Záloha z')} ${when}\n${p.man.docs} ${tr('skenov a PDF')} · ${p.man.office} ${tr('dokumentov, tabuliek a prezentácií')} · ${p.man.notes} ${tr('poznámok')} · ${formatSize(p.man.bytes)}\n\n${tr('Všetky súčasné súbory v SCANKO sa nahradia obsahom zálohy.')}`,
         [
           { text: tr('Nie') },
           {
@@ -158,7 +158,7 @@ export default function Settings() {
         onChange={(v) => changeUi({ lang: v as any })}
       />
 
-      <T style={st.lab}>SKENKO Scan – rozpoznávanie textu</T>
+      <T style={st.lab}>SCANKO Scan – rozpoznávanie textu</T>
       <Row
         t="Rozpoznať text automaticky"
         s="Po každom skenovaní sa text prečíta sám (offline, v telefóne)."
@@ -170,7 +170,7 @@ export default function Settings() {
         right={<Switch value={s.textLayer} onValueChange={(v) => setSettings({ textLayer: v })} trackColor={{ true: C.y, false: C.line }} thumbColor="#fff" />}
       />
 
-      <T style={st.lab}>SKENKO Calendar</T>
+      <T style={st.lab}>SCANKO Calendar</T>
       <Row
         t="Udalosti z kalendára v telefóne"
         s="Zobrazí aj udalosti z Google kalendára a iných kalendárov v telefóne (iba na čítanie)."
@@ -211,7 +211,7 @@ export default function Settings() {
         <Row t="Zálohovať všetko" s="Všetky súbory a poznámky do jedného súboru – ulož si ho na Google Disk, do počítača alebo pošli e-mailom." />
       </Pressable>
       <Pressable onPress={doRestore} disabled={!!busy}>
-        <Row t="Obnoviť zo zálohy" s="Napr. v novom telefóne – vyber súbor .skenko." />
+        <Row t="Obnoviť zo zálohy" s="Napr. v novom telefóne – vyber súbor .scanko." />
       </Pressable>
       {!!busy && <T style={{ paddingHorizontal: 20, paddingTop: 6, color: C.mute, fontFamily: F.sb }}>{busy}</T>}
 
@@ -232,7 +232,7 @@ export default function Settings() {
 
       <T style={st.lab}>O aplikácii</T>
       <Pressable onPress={() => Alert.alert('Ochrana súkromia', ({ sk: PRIVACY, en: PRIVACY_EN, cs: PRIVACY_CS, pl: PRIVACY_PL } as const)[LANG])}>
-        <Row t="Ochrana súkromia" s="Čo SKENKO robí s tvojimi údajmi (nič neodosiela)." />
+        <Row t="Ochrana súkromia" s="Čo SCANKO robí s tvojimi údajmi (nič neodosiela)." />
       </Pressable>
 
       <Pressable
@@ -247,7 +247,7 @@ export default function Settings() {
       <View style={st.about}>
         <BrandIcon k="suite" size={64} />
         <T style={{ fontFamily: F.xb, fontSize: 20, marginTop: 12 }}>
-          SKENKO <T style={{ fontFamily: F.xb, fontSize: 20, color: C.yd }}>3</T>
+          SCANKO <T style={{ fontFamily: F.xb, fontSize: 20, color: C.yd }}>3</T>
         </T>
         <T style={{ color: C.mute, marginTop: 4 }}>
           Verzia {Constants.expoConfig?.version ?? '1.0.0'} · beta

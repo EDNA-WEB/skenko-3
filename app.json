@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "SKENKO 3",
+    "name": "SCANKO",
     "slug": "skenko-3",
     "version": "1.0.15",
     "orientation": "portrait",
@@ -8,7 +8,7 @@
     "userInterfaceStyle": "light",
     "backgroundColor": "#FFFFFF",
     "android": {
-      "package": "sk.matusberes.skenko",
+      "package": "sk.matusberes.scanko",
       "versionCode": 6,
       "adaptiveIcon": {
         "backgroundColor": "#FFCC1A",
@@ -97,15 +97,15 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "SKENKO potrebuje prístup k fotkám, aby si mohol vložiť obrázok do dokumentu.",
-          "cameraPermission": "SKENKO potrebuje fotoaparát na vloženie fotky do dokumentu.",
-          "microphonePermission": "SKENKO používa mikrofón na nahrávanie a diktovanie poznámok."
+          "photosPermission": "SCANKO potrebuje prístup k fotkám, aby si mohol vložiť obrázok do dokumentu.",
+          "cameraPermission": "SCANKO potrebuje fotoaparát na vloženie fotky do dokumentu.",
+          "microphonePermission": "SCANKO používa mikrofón na nahrávanie a diktovanie poznámok."
         }
       ],
       [
         "expo-camera",
         {
-          "cameraPermission": "SKENKO používa fotoaparát na skenovanie dokumentov.",
+          "cameraPermission": "SCANKO používa fotoaparát na skenovanie dokumentov.",
           "barcodeScannerEnabled": false
         }
       ],
@@ -124,7 +124,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "SKENKO používa mikrofón na nahrávanie a diktovanie poznámok.",
+          "microphonePermission": "SCANKO používa mikrofón na nahrávanie a diktovanie poznámok.",
           "recordAudioAndroid": true,
           "enableBackgroundRecording": true,
           "enableBackgroundPlayback": false
@@ -140,7 +140,7 @@
       [
         "expo-calendar",
         {
-          "calendarPermission": "SKENKO zobrazí udalosti z kalendára v telefóne, ak to zapneš."
+          "calendarPermission": "SCANKO zobrazí udalosti z kalendára v telefóne, ak to zapneš."
         }
       ],
       "./plugins/withLargeHeap"

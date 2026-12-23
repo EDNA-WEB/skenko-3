@@ -1,4 +1,4 @@
-/* SKENKO Slides – doplnky k spoločnému vzhľadu editorov */
+/* SCANKO Slides – doplnky k spoločnému vzhľadu editorov */
 :root{--acc:#EE7A1B;--accs:#FFF1E5;--g1:#FF9A3D;--g2:#D4590A}
 #main{flex:1;overflow-y:auto;overflow-x:hidden;position:relative;-webkit-overflow-scrolling:touch}
 #stagewrap{padding:14px 12px 0}

@@ -12,7 +12,7 @@ const IMG = LANG !== 'sk'
   ? [require('../../assets/onboarding/en-scan.jpg'), require('../../assets/onboarding/en-sheets.jpg'), require('../../assets/onboarding/en-pdf.jpg')]
   : [require('../../assets/onboarding/sk-scan.jpg'), require('../../assets/onboarding/sk-sheets.jpg'), require('../../assets/onboarding/sk-pdf.jpg')];
 const SLIDES = [
-  { t: 'Papier do PDF za pár sekúnd', d: 'Odfoť doklad, SKENKO nájde okraje, narovná ho a prečíta každé slovo.' },
+  { t: 'Papier do PDF za pár sekúnd', d: 'Odfoť doklad, SCANKO nájde okraje, narovná ho a prečíta každé slovo.' },
   { t: 'Píš a počítaj ako v kancelárii', d: 'Dokumenty s písmami a tabuľkami, výkazy so vzorcami a grafmi. Export do Wordu, Excelu a PDF.' },
   { t: 'Podpíš PDF jedným prstom', d: 'Otvor zmluvu z e-mailu, podpíš, vyplň formulár a pošli ďalej.' },
 ];

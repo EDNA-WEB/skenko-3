@@ -1,5 +1,5 @@
 import { LANG } from './i18n';
-// Šablóny pre SKENKO Text (HTML, ktoré editor načíta)
+// Šablóny pre SCANKO Text (HTML, ktoré editor načíta)
 const today = () => {
   const d = new Date();
   return `${d.getDate()}. ${d.getMonth() + 1}. ${d.getFullYear()}`;

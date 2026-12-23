@@ -139,7 +139,7 @@ function Root() {
       if (takePendingFatal())
         setTimeout(
           () =>
-            Alert.alert(tr('SKENKO sa minule neočakávane zavrelo'), tr('Popis chyby je uložený v telefóne. Ak ho pošleš autorovi, chybu rýchlejšie opraví.'), [
+            Alert.alert(tr('SCANKO sa minule neočakávane zavrelo'), tr('Popis chyby je uložený v telefóne. Ak ho pošleš autorovi, chybu rýchlejšie opraví.'), [
               { text: tr('Nie') },
               { text: tr('Poslať'), onPress: () => shareCrashReport().catch(() => {}) },
             ]),

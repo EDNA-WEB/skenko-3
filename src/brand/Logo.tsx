@@ -2,7 +2,7 @@ import React from 'react';
 import { View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
-/** Identita SKENKO – spoločný rám (rohy skenera) + vnútorný znak modulu. */
+/** Identita SCANKO – spoločný rám (rohy skenera) + vnútorný znak modulu. */
 export type BrandKey = 'suite' | 'scan' | 'text' | 'sheets' | 'slides' | 'pdf' | 'notes' | 'cal';
 
 export const BRAND: Record<BrandKey, { bg: [string, string]; fg: string; name: string }> = {

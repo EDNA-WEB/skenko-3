@@ -20,7 +20,7 @@ const fromArgb = (a?: string) => (a && a.length >= 6 ? '#' + a.slice(-6) : undef
 
 export async function toXlsx(wb: Workbook, calc: Calc, chartImage?: (si: number, def: ChartDef) => string | null): Promise<string> {
   const x = new ExcelJS.Workbook();
-  x.creator = 'SKENKO Sheets – Developed by Matúš Bereš';
+  x.creator = 'SCANKO Sheets – Developed by Matúš Bereš';
   wb.sheets.forEach((s, si) => {
     const ws = x.addWorksheet(s.name.slice(0, 31) || `Hárok${si + 1}`, {
       views: [{ state: s.freeze.r || s.freeze.c ? 'frozen' : 'normal', xSplit: s.freeze.c, ySplit: s.freeze.r, showGridLines: s.grid }],

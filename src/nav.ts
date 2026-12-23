@@ -165,7 +165,7 @@ export async function sharePdf(d: Doc) {
   });
 }
 
-/** Obrazovka editora pre súbor SKENKO Text / Sheets / Slides. */
+/** Obrazovka editora pre súbor SCANKO Text / Sheets / Slides. */
 export function officeRoute(kind: 'text' | 'sheets' | 'slides', id: string): Route {
   return kind === 'text' ? { name: 'textEditor', id } : kind === 'slides' ? { name: 'slidesEditor', id } : { name: 'sheetEditor', id };
 }

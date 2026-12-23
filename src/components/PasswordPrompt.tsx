@@ -51,7 +51,7 @@ export default function PasswordPrompt() {
             placeholderTextColor={C.mute}
             style={[s.inp, { color: C.ink, borderColor: C.line, backgroundColor: C.soft }]}
           />
-          <T style={{ color: C.mute, fontSize: 12.5, marginTop: 8, lineHeight: 18 }}>SKENKO si uloží odomknutú kópiu, aby si ju mohol upravovať.</T>
+          <T style={{ color: C.mute, fontSize: 12.5, marginTop: 8, lineHeight: 18 }}>SCANKO si uloží odomknutú kópiu, aby si ju mohol upravovať.</T>
           <View style={s.row}>
             <Pressable onPress={() => done(null)} style={[s.btn, { backgroundColor: C.soft }]}>
               <T style={{ fontFamily: F.b }}>Zrušiť</T>

@@ -30,7 +30,7 @@ export default function Splash({ progress }: { progress: Animated.Value }) {
           <Animated.View style={[st.beam, { transform: [{ translateY: ty }] }]} />
         </View>
         <T style={st.name}>
-          SKENKO <T style={[st.name, { color: '#fff' }]}>3</T>
+          SCANKO <T style={[st.name, { color: '#fff' }]}>3</T>
         </T>
         <T style={st.tag}>Scan · Text · Sheets</T>
       </View>

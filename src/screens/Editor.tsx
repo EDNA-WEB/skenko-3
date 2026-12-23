@@ -127,7 +127,7 @@ export default function Editor({ id }: { id: string }) {
         onClose={() => setMore(false)}
         title={d.name}
         items={[
-          { label: 'Podpísať a upraviť v SKENKO PDF', icon: <Signature size={20} color={MODULES.pdf.color} />, onPress: () => nav.push({ name: 'pdfEditor', id }) },
+          { label: 'Podpísať a upraviť v SCANKO PDF', icon: <Signature size={20} color={MODULES.pdf.color} />, onPress: () => nav.push({ name: 'pdfEditor', id }) },
           { label: 'Premenovať', icon: <Pencil size={20} color={C.ink} />, onPress: () => setRename(true) },
           { label: 'Strany a nástroje', icon: <Wrench size={20} color={C.ink} />, onPress: () => { nav.setToolsDoc(id); nav.push({ name: 'scanTools' }); } },
           { label: 'Rozpoznať text znova', icon: <ScanText size={20} color={C.ink} />, onPress: () => { patchDoc(id, { pages: getDoc(id)!.pages.map((p) => ({ thumb: p.thumb, layer: p.layer })) }); queueOcr(id); } },

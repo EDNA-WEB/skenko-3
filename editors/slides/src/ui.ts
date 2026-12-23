@@ -1,4 +1,4 @@
-// Spodné panely, hlásenia a výbery (farba, písmo, veľkosť) – rovnaký vzhľad ako v SKENKO Text.
+// Spodné panely, hlásenia a výbery (farba, písmo, veľkosť) – rovnaký vzhľad ako v SCANKO Text.
 import { $ } from './state';
 import { I } from './icons';
 import { FONTS } from '../../text/src/fonts';

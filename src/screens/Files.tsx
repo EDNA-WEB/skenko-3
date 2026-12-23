@@ -98,7 +98,7 @@ export default function Files({ search }: { search?: boolean }) {
     <View style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
         <T style={{ fontFamily: F.xb, fontSize: 26, letterSpacing: -0.4 }}>{search ? 'Hľadať' : 'Súbory'}</T>
-        <T style={{ color: C.mute, marginTop: 2 }}>{search ? 'V skenoch, dokumentoch, tabuľkách aj poznámkach' : 'Všetko zo SKENKO na jednom mieste'}</T>
+        <T style={{ color: C.mute, marginTop: 2 }}>{search ? 'V skenoch, dokumentoch, tabuľkách aj poznámkach' : 'Všetko zo SCANKO na jednom mieste'}</T>
       </View>
       <View style={st.search}>
         <Search size={18} color={C.mute} strokeWidth={2} />

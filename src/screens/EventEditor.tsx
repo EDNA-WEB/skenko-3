@@ -174,7 +174,7 @@ export default function EventEditor({ id, start, allDay: allDay0, voice, noteId:
     nav.back();
     if (f.remind.length)
       askNotifyPermission().then((ok) => {
-        if (!ok) Alert.alert(tr('Pripomienky sú vypnuté'), tr('Povoľ SKENKO upozornenia v nastaveniach telefónu, inak pripomienka nepríde.'));
+        if (!ok) Alert.alert(tr('Pripomienky sú vypnuté'), tr('Povoľ SCANKO upozornenia v nastaveniach telefónu, inak pripomienka nepríde.'));
       });
   };
 

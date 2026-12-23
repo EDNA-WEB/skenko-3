@@ -1,8 +1,8 @@
-# SKENKO 3 – Zásady ochrany súkromia
+# SCANKO – Zásady ochrany súkromia
 
 Posledná zmena: 22. 12. 2026
 
-SKENKO 3 nevyžaduje registráciu, nezbiera žiadne osobné údaje a neobsahuje reklamy ani sledovanie.
+SCANKO nevyžaduje registráciu, nezbiera žiadne osobné údaje a neobsahuje reklamy ani sledovanie.
 
 - Skeny, PDF, dokumenty a tabuľky sa ukladajú iba v pamäti zariadenia používateľa.
 - Rozpoznávanie textu prebieha priamo v zariadení (Google ML Kit); obrázky sa neodosielajú na žiadny server.

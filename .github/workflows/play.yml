@@ -89,23 +89,23 @@ jobs:
       - name: Uloženie AAB
         uses: actions/upload-artifact@v4
         with:
-          name: SKENKO-3-google-play
+          name: SCANKO-google-play
           path: android/app/build/outputs/bundle/release/app-release.aab
           retention-days: 30
 
       - name: Vydanie AAB na GitHub (stiahnutie)
         run: |
           VC=$((100 + ${{ github.run_number }}))
-          mkdir -p out && cp android/app/build/outputs/bundle/release/app-release.aab out/SKENKO-3-google-play.aab
+          mkdir -p out && cp android/app/build/outputs/bundle/release/app-release.aab out/SCANKO-google-play.aab
           echo "VC=$VC" >> $GITHUB_ENV
 
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: play-${{ env.VC }}
-          name: SKENKO 3 – Google Play balík (versionCode ${{ env.VC }})
+          name: SCANKO – Google Play balík (versionCode ${{ env.VC }})
           body: |
-            Súbor **SKENKO-3-google-play.aab** nahraj do Play Console (Testovanie → Uzavreté testovanie → Vytvoriť vydanie).
+            Súbor **SCANKO-google-play.aab** nahraj do Play Console (Testovanie → Uzavreté testovanie → Vytvoriť vydanie).
             Developed by Matúš Bereš
-          files: out/SKENKO-3-google-play.aab
+          files: out/SCANKO-google-play.aab
           prerelease: true
           make_latest: false

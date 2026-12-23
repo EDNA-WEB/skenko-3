@@ -1,4 +1,4 @@
-// Výpočtový engine SKENKO Sheets: adresy buniek, vzorce, formáty čísel
+// Výpočtový engine SCANKO Sheets: adresy buniek, vzorce, formáty čísel
 // @ts-ignore
 import FormulaParser from 'fast-formula-parser';
 import * as FJ from '@formulajs/formulajs';

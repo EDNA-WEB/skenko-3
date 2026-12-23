@@ -1,6 +1,6 @@
 import '../../shared/polyfills.js';
 import { tileIcon, toolIcon } from '../../shared/toolIcons';
-// SKENKO Slides – editor prezentácií (WebView v appke).
+// SCANKO Slides – editor prezentácií (WebView v appke).
 import '../../text/src/style.css';
 import './style.css';
 import { setLang, tr } from '../../shared/i18n';

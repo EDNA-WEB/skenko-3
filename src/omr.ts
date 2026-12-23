@@ -11,7 +11,7 @@ export const omrCols = (n: number) => (n <= 20 ? 1 : n <= 40 ? 2 : 3);
 export async function answerSheetPdf(n: number, title: string): Promise<string> {
   const pdf = await PDFDocument.create();
   pdf.setTitle(title);
-  pdf.setCreator('SKENKO 3 – Developed by Matúš Bereš');
+  pdf.setCreator('SCANKO – Developed by Matúš Bereš');
   const mm = 72 / 25.4;
   const W = 210 * mm,
     H = 297 * mm;
@@ -46,8 +46,8 @@ export async function answerSheetPdf(n: number, title: string): Promise<string> 
       page.drawText(L, { x: X(cx) - f.widthOfTextAtSize(L, 7.5) / 2, y: Y(y) - 2.6, size: 7.5, font: f, color: rgb(0.6, 0.62, 0.66) });
     }
   }
-  page.drawText('SKENKO', { x: X(36), y: Y(287), size: 8, font: fb, color: gray });
-  const out = new File(Paths.cache, `SKENKO-harok-${n}.pdf`);
+  page.drawText('SCANKO', { x: X(36), y: Y(287), size: 8, font: fb, color: gray });
+  const out = new File(Paths.cache, `SCANKO-harok-${n}.pdf`);
   if (out.exists) out.delete();
   out.create();
   out.write(await pdf.save());

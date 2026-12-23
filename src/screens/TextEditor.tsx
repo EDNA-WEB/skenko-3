@@ -212,7 +212,7 @@ export default function TextEditor({ id, kind = 'text', then }: { id: string; ki
   function pickScan() {
     const scans = getDocs().filter((d) => d.pages.some((p) => p.text?.trim()));
     if (!scans.length) {
-      Alert.alert('Žiadny rozpoznaný text', 'V SKENKO Scan zatiaľ nemáš dokument s rozpoznaným textom. Naskenuj dokument a text sa rozpozná automaticky.');
+      Alert.alert('Žiadny rozpoznaný text', 'V SCANKO Scan zatiaľ nemáš dokument s rozpoznaným textom. Naskenuj dokument a text sa rozpozná automaticky.');
       return;
     }
     setScanPick(

@@ -230,7 +230,7 @@ textarea.inp{min-height:70px;resize:vertical}
 #toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%) translateY(20px);background:#111;color:#fff;font-size:13.5px;font-weight:600;padding:10px 16px;border-radius:12px;opacity:0;transition:.25s;z-index:40;pointer-events:none;max-width:86%;text-align:center}
 #toast.on{opacity:1;transform:translateX(-50%)}
 .empty{color:var(--mute);font-size:13.5px;padding:10px 18px}
-/* identita SKENKO – farebná horná lišta */
+/* identita SCANKO – farebná horná lišta */
 :root{--g1:#4A86F2;--g2:#1F52C7}
 
 #top{background:linear-gradient(135deg,var(--g1),var(--g2))!important;border-bottom:0!important;color:#fff;padding-top:10px!important;padding-bottom:10px!important}

@@ -58,7 +58,7 @@ export default function Docs() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Header title={folderName ?? 'Skenované dokumenty'} sub="SKENKO Scan" onBack={nav.back} />
+      <Header title={folderName ?? 'Skenované dokumenty'} sub="SCANKO Scan" onBack={nav.back} />
       <View style={st.search}>
         <Search size={18} color={C.mute} strokeWidth={2} />
         <TextInput

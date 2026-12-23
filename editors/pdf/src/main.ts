@@ -1426,7 +1426,7 @@ async function buildPdf(): Promise<Uint8Array> {
         Subtype: 'Text',
         Rect: [x1, y1, x1 + w, y1 + h],
         Contents: PDFHexString.fromText(a.note ?? ''),
-        T: PDFHexString.fromText('SKENKO'),
+        T: PDFHexString.fromText('SCANKO'),
         Name: 'Comment',
         C: [1, 0.85, 0.3],
         F: 4,
@@ -1473,7 +1473,7 @@ async function buildPdf(): Promise<Uint8Array> {
     } catch {}
   }
   doc.setModificationDate(new Date());
-  doc.setProducer('SKENKO 3 – Developed by Matúš Bereš');
+  doc.setProducer('SCANKO – Developed by Matúš Bereš');
   return doc.save();
 }
 

@@ -32,7 +32,7 @@ export const takeOmr = () => {
 };
 export const setOmr = (a: string[][]) => (lastOmr = a);
 
-/** Otvorí vlastný skener SKENKO a počká na naskenované strany (súbory JPEG). */
+/** Otvorí vlastný skener SCANKO a počká na naskenované strany (súbory JPEG). */
 export function startScan(opts: ScanOpts = {}): Promise<string[] | null> {
   return new Promise((res) => {
     resolver?.(null);

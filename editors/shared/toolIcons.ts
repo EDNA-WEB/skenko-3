@@ -1,4 +1,4 @@
-// Farebné ikonky nástrojov pre pásy nástrojov všetkých editorov SKENKO (jednotný dvojtónový štýl).
+// Farebné ikonky nástrojov pre pásy nástrojov všetkých editorov SCANKO (jednotný dvojtónový štýl).
 const K = '#2B3140'; // obrys
 const B = '#3B82F6', BL = '#DBEAFE', G = '#22A06B', GL = '#DCFCE7', O = '#F59E0B', OL = '#FEF3C7', R = '#EF4444', RL = '#FEE2E2';
 const P = '#8B5CF6', PL = '#EDE9FE', T = '#14B8A6', S = '#94A3B8', SL = '#EEF2F6', OR = '#F97316', ORL = '#FFEDD5', Y = '#FACC15';

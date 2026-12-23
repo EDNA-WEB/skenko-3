@@ -66,7 +66,7 @@ export function clearCrashes() {
 
 export function crashReport() {
   const v = Constants.expoConfig?.version ?? '?';
-  const head = `SKENKO 3 ${v} · Android ${Platform.Version} · ${new Date().toISOString()}`;
+  const head = `SCANKO ${v} · Android ${Platform.Version} · ${new Date().toISOString()}`;
   const body = entries
     .slice()
     .reverse()
@@ -76,5 +76,5 @@ export function crashReport() {
 }
 
 export function shareCrashReport() {
-  return Share.share({ title: 'SKENKO – popis chyby', message: crashReport() });
+  return Share.share({ title: 'SCANKO – popis chyby', message: crashReport() });
 }

@@ -58,7 +58,7 @@ async function writePdf(id: string, pdf: PDFDocument) {
 async function normalizeImage(uri: string): Promise<{ uri: string; w: number; h: number; tmp: boolean }> {
   const ctx = ImageManipulator.manipulate(uri);
   const first = await ctx.renderAsync();
-  // strany zo skenera SKENKO sú už hotové JPEG – nekomprimovať znova (žiadna strata kvality)
+  // strany zo skenera SCANKO sú už hotové JPEG – nekomprimovať znova (žiadna strata kvality)
   if (uri.includes('/skenko-sken/') && /\.jpe?g$/i.test(uri)) return { uri, w: first.width, h: first.height, tmp: true };
   let img = first;
   const max = Math.max(first.width, first.height);
@@ -121,7 +121,7 @@ export async function createFromScans(images: string[], name = nextDocName(), ki
   const id = newId();
   const pdf = await PDFDocument.create();
   pdf.setTitle(name);
-  pdf.setCreator('SKENKO 3 – Developed by Matúš Bereš');
+  pdf.setCreator('SCANKO – Developed by Matúš Bereš');
   await addImagePages(pdf, images);
   const size = await writePdf(id, pdf);
   const now = Date.now();
@@ -367,7 +367,7 @@ export async function createBlank(name: string, pages = 1) {
   const id = newId();
   const pdf = await PDFDocument.create();
   pdf.setTitle(name);
-  pdf.setCreator('SKENKO 3 – Developed by Matúš Bereš');
+  pdf.setCreator('SCANKO – Developed by Matúš Bereš');
   for (let i = 0; i < pages; i++) pdf.addPage([A4W, 841.89]);
   const size = await writePdf(id, pdf);
   const now = Date.now();
@@ -397,7 +397,7 @@ export async function docFont(pdf: PDFDocument, bold = false): Promise<PDFFont> 
   return pdf.embedFont(fontCache[k], { subset: false });
 }
 
-/** Uloží hotové PDF (bajty) do SKENKO ako nový dokument. */
+/** Uloží hotové PDF (bajty) do SCANKO ako nový dokument. */
 export async function createFromPdfBytes(bytes: Uint8Array, name: string) {
   const tmp = new File(Paths.cache, `skenko-${Date.now()}.pdf`);
   tmp.create();
@@ -415,7 +415,7 @@ export async function createFromPdfBytes(bytes: Uint8Array, name: string) {
 export async function idCardPdf(images: string[], name: string) {
   const pdf = await PDFDocument.create();
   pdf.setTitle(name);
-  pdf.setCreator('SKENKO 3 – Developed by Matúš Bereš');
+  pdf.setCreator('SCANKO – Developed by Matúš Bereš');
   const mm = 72 / 25.4;
   const page = pdf.addPage([A4W, 841.89]);
   const cw = 85.6 * mm,

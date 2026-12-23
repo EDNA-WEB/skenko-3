@@ -1,5 +1,5 @@
 import { tr } from './i18n';
-// Súbory modulov SKENKO Text a SKENKO Sheets (skeny majú vlastný store.ts)
+// Súbory modulov SCANKO Text a SCANKO Sheets (skeny majú vlastný store.ts)
 import { Directory, File, Paths } from 'expo-file-system';
 import { useSyncExternalStore } from 'react';
 import { newId } from './store';

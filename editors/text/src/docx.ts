@@ -369,8 +369,8 @@ export async function toDocx(doc: J, page: PageSettings, title: string): Promise
 
   const d = new Document({
     background: page.color ? { color: hex(page.color) } : undefined,
-    comments: comments.length ? { children: comments.map((c) => ({ id: c.id, author: 'SKENKO', initials: 'SK', date: new Date(), children: [new Paragraph(c.text || ' ')] })) } : undefined,
-    creator: 'SKENKO Text',
+    comments: comments.length ? { children: comments.map((c) => ({ id: c.id, author: 'SCANKO', initials: 'SK', date: new Date(), children: [new Paragraph(c.text || ' ')] })) } : undefined,
+    creator: 'SCANKO Text',
     title,
     description: 'Developed by Matúš Bereš',
     styles: {

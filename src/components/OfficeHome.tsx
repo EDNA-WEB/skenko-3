@@ -13,7 +13,7 @@ export type OHFile = { id: string; name: string; meta: string; preview?: string 
 
 const GRAD = { text: ['#4A86F2', '#1F52C7'], sheets: ['#2AA565', '#106B3A'], slides: ['#FF9A3D', '#D4590A'] } as const;
 
-/** Spoločná úvodná obrazovka pre SKENKO Text, Sheets a Slides. */
+/** Spoločná úvodná obrazovka pre SCANKO Text, Sheets a Slides. */
 export function OfficeHome(p: {
   m: 'text' | 'sheets' | 'slides';
   title: string;

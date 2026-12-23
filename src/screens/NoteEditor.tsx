@@ -663,8 +663,8 @@ export default function NoteEditor({ id, start }: { id: string; start?: 'rec' | 
     { label: 'Štítok', icon: <Tag size={20} color={C.ink} />, onPress: () => setLabelSheet(true) },
     { label: 'Zdieľať text', icon: <Share2 size={20} color={C.ink} />, onPress: () => Share.share({ message: noteText(note) }) },
     { label: 'Kopírovať text', icon: <Copy size={20} color={C.ink} />, onPress: () => Clipboard.setStringAsync(noteText(note)) },
-    { label: 'Vytvoriť dokument v SKENKO Text', icon: <FileText size={20} color={MODULES.text.color} />, onPress: convertText },
-    { label: 'Vytvoriť tabuľku v SKENKO Sheets', icon: <Sheet size={20} color={MODULES.sheets.color} />, onPress: convertSheet },
+    { label: 'Vytvoriť dokument v SCANKO Text', icon: <FileText size={20} color={MODULES.text.color} />, onPress: convertText },
+    { label: 'Vytvoriť tabuľku v SCANKO Sheets', icon: <Sheet size={20} color={MODULES.sheets.color} />, onPress: convertSheet },
     {
       label: 'Vymazať poznámku',
       danger: true,

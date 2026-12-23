@@ -5,7 +5,7 @@ import { nav, withBusy } from './nav';
 import { importPdf } from './pdf';
 import { createOffice } from './files';
 
-/** Súbor otvorený z inej appky („Otvoriť pomocou SKENKO“): PDF, Word (.docx), Excel (.xlsx), CSV. */
+/** Súbor otvorený z inej appky („Otvoriť pomocou SCANKO“): PDF, Word (.docx), Excel (.xlsx), CSV. */
 function guessName(uri: string) {
   try {
     const last = decodeURIComponent(uri.split('/').pop() ?? '');
@@ -66,7 +66,7 @@ export async function openIncoming(url: string | null | undefined, nameHint?: st
       nav.module('sheets');
       nav.push({ name: 'sheetEditor', id: f.id });
     } else {
-      Alert.alert('Neznámy súbor', 'SKENKO vie otvoriť PDF, Word (.docx), Excel (.xlsx), PowerPoint (.pptx) a CSV.');
+      Alert.alert('Neznámy súbor', 'SCANKO vie otvoriť PDF, Word (.docx), Excel (.xlsx), PowerPoint (.pptx) a CSV.');
     }
     try {
       dst.delete();

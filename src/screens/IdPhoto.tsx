@@ -36,7 +36,7 @@ export default function IdPhoto() {
     const fn = camera ? ImagePicker.launchCameraAsync : ImagePicker.launchImageLibraryAsync;
     if (camera) {
       const p = await ImagePicker.requestCameraPermissionsAsync();
-      if (!p.granted) return Alert.alert('Fotoaparát', 'SKENKO potrebuje fotoaparát.');
+      if (!p.granted) return Alert.alert('Fotoaparát', 'SCANKO potrebuje fotoaparát.');
     }
     const r = await fn({ mediaTypes: ['images'], quality: 1, cameraType: ImagePicker.CameraType.front });
     if (r.canceled || !r.assets[0]) return;
@@ -68,7 +68,7 @@ export default function IdPhoto() {
     await withBusy('Pripravujem hárok na tlač…', async () => {
       const mm = 72 / 25.4;
       const pdf = await PDFDocument.create();
-      pdf.setCreator('SKENKO 3 – Developed by Matúš Bereš');
+      pdf.setCreator('SCANKO – Developed by Matúš Bereš');
       const W = 152.4,
         H = 101.6;
       const page = pdf.addPage([W * mm, H * mm]);
@@ -80,7 +80,7 @@ export default function IdPhoto() {
         oy = (H - rows * size.h - (rows - 1) * gap) / 2;
       for (let r = 0; r < rows; r++)
         for (let c = 0; c < cols; c++) page.drawImage(img, { x: (ox + c * (size.w + gap)) * mm, y: (oy + r * (size.h + gap)) * mm, width: size.w * mm, height: size.h * mm });
-      const f = new File(Paths.cache, `SKENKO-foto-10x15.pdf`);
+      const f = new File(Paths.cache, `SCANKO-foto-10x15.pdf`);
       if (f.exists) f.delete();
       f.create();
       f.write(await pdf.save());

@@ -1,4 +1,4 @@
-// SKENKO Calendar – udalosti, opakovanie, pripomienky, sviatky a meniny (všetko iba v telefóne)
+// SCANKO Calendar – udalosti, opakovanie, pripomienky, sviatky a meniny (všetko iba v telefóne)
 import { Directory, File, Paths } from 'expo-file-system';
 import { useSyncExternalStore } from 'react';
 import * as Notifications from 'expo-notifications';

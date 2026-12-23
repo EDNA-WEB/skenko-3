@@ -11,7 +11,7 @@ export function ModLogo({ m, size = 40 }: { m: ModuleKey; size?: number }) {
   return <BrandIcon k={m} size={size} />;
 }
 
-/** Hlavička vnútri modulu s prepínačom „SKENKO Text ▾“. */
+/** Hlavička vnútri modulu s prepínačom „SCANKO Text ▾“. */
 export function ModuleHeader({ m, right }: { m: ModuleKey; right?: React.ReactNode }) {
   const M = MODULES[m];
   return (
@@ -19,7 +19,7 @@ export function ModuleHeader({ m, right }: { m: ModuleKey; right?: React.ReactNo
       <Pressable style={({ pressed }) => [st.pill, pressed && { opacity: 0.7 }]} onPress={() => nav.switcher(true)}>
         <ModLogo m={m} size={30} />
         <T style={st.pillT}>
-          SKENKO <T style={[st.pillT, { color: m === 'scan' ? M.dark : M.color }]}>{M.name}</T>
+          SCANKO <T style={[st.pillT, { color: m === 'scan' ? M.dark : M.color }]}>{M.name}</T>
         </T>
         <ChevronDown size={16} color={C.ink} strokeWidth={2.4} />
       </Pressable>
@@ -60,7 +60,7 @@ export function ModuleSwitcher({ visible, current }: { visible: boolean; current
           <Pressable key={k} onPress={() => nav.module(k)} style={[st.item, on && { borderColor: M.color, borderWidth: 2, backgroundColor: M.soft }]}>
             <ModLogo m={k} size={46} />
             <View style={{ flex: 1 }}>
-              <T style={{ fontFamily: F.xb, fontSize: 16 }}>SKENKO {M.name}</T>
+              <T style={{ fontFamily: F.xb, fontSize: 16 }}>SCANKO {M.name}</T>
               <T style={{ color: C.mute, fontSize: 12, marginTop: 2 }}>{M.desc}</T>
             </View>
             {on && <Check size={22} color={C.ink} strokeWidth={2.6} />}

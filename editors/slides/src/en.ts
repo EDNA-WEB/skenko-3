@@ -1,4 +1,4 @@
-// Anglické texty modulu SKENKO Slides (prekladač rozhrania ich doplní k spoločnému slovníku).
+// Anglické texty modulu SCANKO Slides (prekladač rozhrania ich doplní k spoločnému slovníku).
 export const EN_SLIDES: Record<string, string> = {
   'Prezentácia': 'Presentation', 'Uložené': 'Saved', 'Ukladám…': 'Saving…', 'snímka': 'slide', 'z': 'of',
   'Domov': 'Home', 'Vložiť': 'Insert', 'Návrh': 'Design', 'Prechody': 'Transitions', 'Animácie': 'Animations',

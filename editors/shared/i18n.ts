@@ -1,4 +1,4 @@
-// Preklad webových editorov SKENKO do angličtiny.
+// Preklad webových editorov SCANKO do angličtiny.
 // Zdrojové texty sú po slovensky; keď appka pošle lang: 'en', prekladač prejde celé rozhranie
 // (texty, title, placeholder, hlásenia) a sleduje ho aj pri každej zmene. Obsah dokumentu sa neprekladá.
 
@@ -42,7 +42,7 @@ const EN: Record<string, string> = {
   'Najprv sa podpíš prstom': 'Sign with your finger first',
   'Cenová tabuľka': 'Price table', 'Cena': 'Price', 'Materiál': 'Material', 'Práca': 'Labour', 'Fotoaparát': 'Camera', 'Galéria': 'Gallery',
 
-  // ---- SKENKO Text ----
+  // ---- SCANKO Text ----
   '(prázdny nadpis)': '(empty heading)', '+ riadok nad': '+ row above', '+ riadok pod': '+ row below', '+ stĺpec vpravo': '+ column right', '+ stĺpec vľavo': '+ column left',
   '− riadok': '− row', '− stĺpec': '− column', 'Adresa (web, e-mail)': 'Address (web, e-mail)', 'Ako vo vete.': 'Sentence case.', 'Bez medzier': 'No spacing',
   'Bez podčiarknutia': 'No underline', 'Bez rámčeka a tieňa': 'No border or shading', 'Bez vodoznaku': 'No watermark', 'Bez zvýraznenia': 'No highlight',
@@ -81,10 +81,10 @@ const EN: Record<string, string> = {
   'bez formátovania': 'without formatting', 'malé písmená': 'lowercase', 'nastav sám': 'set your own', 'potiahni prstom pre veľkosť': 'drag to resize', 'tabuľku': 'table',
   'text odkazu': 'link text', 'Úzke': 'Narrow', 'Široké': 'Wide', 'Čiara': 'Line', 'Čiarkované': 'Dashed', 'Čistý text (.txt)': 'Plain text (.txt)', 'Číslo strany': 'Page number',
   'Číslovanie': 'Numbering', 'Číslovanie strán vypnuté': 'Page numbering off', 'Číslovať strany v päte': 'Number pages in the footer', 'Ďalšie nastavenia písma…': 'More font settings…',
-  'Štýl písma': 'Font style', 'Štýly': 'Styles', 'Šípka': 'Arrow', 'Žiadne písmo nenájdené': 'No font found', 'SKENKO Text': 'SKENKO Text', 'Mobilné zobrazenie': 'Mobile view',
+  'Štýl písma': 'Font style', 'Štýly': 'Styles', 'Šípka': 'Arrow', 'Žiadne písmo nenájdené': 'No font found', 'SCANKO Text': 'SCANKO Text', 'Mobilné zobrazenie': 'Mobile view',
   'Súbor': 'File', 'Späť': 'Undo', 'Znova': 'Redo', 'Kopírovať': 'Copy', 'Vystrihnúť': 'Cut', 'Prilepiť': 'Paste', 'Vybrať všetko': 'Select all',
 
-  // ---- SKENKO Sheets ----
+  // ---- SCANKO Sheets ----
   '(Vybrať všetko)': '(Select all)', '(prázdne)': '(blanks)', '(vymazať)': '(clear)', 'Automatický súčet': 'AutoSum', 'Bez okrajov': 'No borders', 'Bodový': 'Scatter',
   'Bunka neobsahuje vzorec': 'The cell has no formula', 'Bunky': 'Cells', 'Bunky, riadky a stĺpce': 'Cells, rows and columns', 'Desatinné miesta': 'Decimal places',
   'Dnešný dátum': "Today's date", 'Dolný okraj': 'Bottom border', 'Horný okraj': 'Top border', 'Duplicitné hodnoty': 'Duplicate values', 'Duplikovať hárok': 'Duplicate sheet',
@@ -104,7 +104,7 @@ const EN: Record<string, string> = {
   'Posunúť doprava →': 'Move right →', '← Posunúť doľava': '← Move left', 'Počet čísel': 'Count numbers', 'Prejsť na bunku (napr. B12)': 'Go to cell (e.g. B12)',
   'Premenovať hárok': 'Rename sheet', 'Prepočítané': 'Recalculated', 'Prepočítať': 'Recalculate', 'Priemer': 'Average', 'Prilepiť iba hodnoty': 'Paste values only',
   'Pripravujem .xlsx…': 'Preparing .xlsx…', 'Prispôsobiť obsahu': 'Fit to content', 'Prstencový': 'Doughnut', 'Prázdna': 'Blank', 'Písmo a zarovnanie': 'Font and alignment',
-  'Rad': 'Series', 'Rozbaľovací zoznam': 'Dropdown list', 'SKENKO Sheets': 'SKENKO Sheets', 'Schránka je prázdna': 'The clipboard is empty', 'Stĺpcový': 'Column',
+  'Rad': 'Series', 'Rozbaľovací zoznam': 'Dropdown list', 'SCANKO Sheets': 'SCANKO Sheets', 'Schránka je prázdna': 'The clipboard is empty', 'Stĺpcový': 'Column',
   'Súčet': 'Sum', 'Tabuľka Excel (.xlsx)': 'Excel spreadsheet (.xlsx)', 'Tip: tabuľku si priblížiš aj dvoma prstami.': 'Tip: you can also zoom the sheet with two fingers.',
   'Tlačiť hárok': 'Print sheet', 'Typ grafu': 'Chart type', 'Ukotviť horný riadok': 'Freeze top row', 'Ukotviť nad a vľavo od': 'Freeze above and left of',
   'Ukotviť priečky': 'Freeze panes', 'Ukotviť prvý stĺpec': 'Freeze first column', 'Vlastná': 'Custom', 'Vložiť funkciu': 'Insert function', 'Vložiť riadok nad': 'Insert row above',
@@ -143,20 +143,20 @@ const EN: Record<string, string> = {
   'Hmoždinky Ejot 160 mm': 'Ejot anchors 160 mm', 'Lepidlo Baumit StarContact': 'Baumit StarContact adhesive', 'Omietka Baumit Silikon': 'Baumit Silikon render', 'Hárok1': 'Sheet1',
   'hod': 'hr', 'ks': 'pcs', 'bal': 'pack', 'kpl': 'set',
 
-  // ---- SKENKO PDF ----
+  // ---- SCANKO PDF ----
   'Kresli prstom · dvoma prstami posúvaš stránku': 'Draw with your finger · move the page with two fingers', 'Najprv sa podpíš prstom do rámčeka': 'Sign with your finger in the box first',
   'Napíš poznámku k tomuto miestu…': 'Write a note for this spot…', 'Načítavam…': 'Loading…', 'Neuložené zmeny': 'Unsaved changes', 'Obrázok presuň prstom, rohom zmeníš veľkosť': 'Move the image with your finger, resize it by the corner',
   'Otváram PDF…': 'Opening PDF…', 'PDF sa nepodarilo otvoriť:': 'Could not open the PDF:', 'Pero': 'Pen', 'Podpis presuň prstom na správne miesto, rohom zmeníš veľkosť': 'Drag the signature to the right place, resize it by the corner',
-  'Potiahni prstom cez text, ktorý chceš zvýrazniť': 'Drag your finger over the text you want to highlight', 'SKENKO PDF': 'SKENKO PDF', 'Ukladám úpravy do PDF…': 'Saving changes to the PDF…',
+  'Potiahni prstom cez text, ktorý chceš zvýrazniť': 'Drag your finger over the text you want to highlight', 'SCANKO PDF': 'SCANKO PDF', 'Ukladám úpravy do PDF…': 'Saving changes to the PDF…',
   'Zahodiť neuložené úpravy': 'Discard unsaved changes', 'aby sa dalo v PDF hľadať a kopírovať': 'so you can search and copy text in the PDF', 'otočiť, zmazať, presunúť, vybrať strany': 'rotate, delete, move, extract pages',
   'vráti PDF do posledného uloženia': 'returns the PDF to the last save', 'Ťukni na miesto, ku ktorému chceš pridať poznámku': 'Tap the spot where you want to add a note',
   'Ťukni tam, kam chceš písať': 'Tap where you want to type', 'Formulár': 'Form', 'Kresliť': 'Draw', 'Podpísať': 'Sign', 'Pridať text': 'Add text', 'Hrúbka': 'Thickness',
   'Nový podpis': 'New signature', 'Uložené podpisy': 'Saved signatures', 'Podpíš sa prstom': 'Sign with your finger', 'Zahodiť': 'Discard',
 
-  // ---- SKENKO Scan ----
+  // ---- SCANKO Scan ----
   'Okraje papiera som nenašiel isto – skontroluj ich cez „Okraje“': 'I could not find the paper edges for sure – check them with “Margins”',
   'Originál': 'Original', 'Otočiť': 'Rotate', 'Potiahni rohy presne na okraje papiera': 'Drag the corners exactly onto the edges of the paper', 'Pridať stranu': 'Add page',
-  'SKENKO Scan': 'SKENKO Scan', 'Sivá': 'Grey', 'Uložiť PDF': 'Save PDF', 'Uložiť PDF (1 strana)': 'Save PDF (1 page)', 'Upraviť skeny': 'Edit scans', 'Vylepšené': 'Enhanced',
+  'SCANKO Scan': 'SCANKO Scan', 'Sivá': 'Grey', 'Uložiť PDF': 'Save PDF', 'Uložiť PDF (1 strana)': 'Save PDF (1 page)', 'Upraviť skeny': 'Edit scans', 'Vylepšené': 'Enhanced',
   'Čiernobiela': 'Black & white', 'Auto': 'Auto', 'Filter dokumentu': 'Document filter',
 };
 

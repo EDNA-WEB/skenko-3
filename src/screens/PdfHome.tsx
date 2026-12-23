@@ -23,7 +23,7 @@ export function openEditor(id: string, tool?: string) {
   nav.push({ name: 'pdfEditor', id, tool });
 }
 
-/** Vyber PDF z telefónu, ulož ho do SKENKO a otvor v editore. */
+/** Vyber PDF z telefónu, ulož ho do SCANKO a otvor v editore. */
 export async function openPdfFlow(tool?: string) {
   const assets = await pickPdfs(false);
   if (!assets.length) return;
@@ -85,7 +85,7 @@ export default function PdfHome() {
         },
         { label: 'Naskenovať papier', icon: <ScanLine size={20} color={RED} />, onPress: () => { nav.module('scan'); scanNew(); } },
         { label: 'Prázdne PDF (A4)', icon: <FilePlus2 size={20} color={RED} />, onPress: () => setBlank(true) },
-        { label: 'Napísať dokument (SKENKO Text)', icon: <FileText size={20} color={MODULES.text.color} />, onPress: () => { nav.module('text'); newTextDoc(); } },
+        { label: 'Napísať dokument (SCANKO Text)', icon: <FileText size={20} color={MODULES.text.color} />, onPress: () => { nav.module('text'); newTextDoc(); } },
       ],
     });
 

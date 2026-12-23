@@ -1,4 +1,4 @@
-// Záloha a obnova všetkých dát SKENKO do jedného súboru (.skenko) – bez internetu a bez registrácie.
+// Záloha a obnova všetkých dát SCANKO do jedného súboru (.skenko) – bez internetu a bez registrácie.
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
@@ -19,7 +19,7 @@ const DIRS = ['skenko', 'skenko-office', 'skenko-notes', 'skenko-cal'];
 const FILES = ['skenko-fav.json', 'skenko-test.json', 'skenko-ui.json'];
 const CHUNK = 1 << 20;
 
-type Manifest = { app: 'SKENKO'; v: 1; created: number; base: string; docs: number; office: number; notes: number; files: number; bytes: number };
+type Manifest = { app: 'SCANKO'; v: 1; created: number; base: string; docs: number; office: number; notes: number; files: number; bytes: number };
 
 const enc = (s: string) => new TextEncoder().encode(s);
 const dec = (b: Uint8Array) => new TextDecoder().decode(b);
@@ -63,10 +63,10 @@ export async function createBackup(onProgress?: Progress): Promise<{ file: File;
   flushNotes();
   const items = collect();
   const total = items.reduce((s, i) => s + i.file.size, 0);
-  const man: Manifest = { app: 'SKENKO', v: 1, created: Date.now(), base: docBase(), docs: getDocs().length, office: getOffice().length, notes: getNotes().length, files: items.length, bytes: total };
+  const man: Manifest = { app: 'SCANKO', v: 1, created: Date.now(), base: docBase(), docs: getDocs().length, office: getOffice().length, notes: getNotes().length, files: items.length, bytes: total };
   const d = new Date();
   const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const out = new File(Paths.cache, `SKENKO-zaloha-${stamp}.skenko`);
+  const out = new File(Paths.cache, `SCANKO-zaloha-${stamp}.scanko`);
   if (out.exists) out.delete();
   out.create();
   const w = out.open();
@@ -101,7 +101,7 @@ export async function createBackup(onProgress?: Progress): Promise<{ file: File;
 }
 
 export async function shareBackup(f: File) {
-  await Sharing.shareAsync(f.uri, { mimeType: 'application/octet-stream', dialogTitle: 'SKENKO záloha' });
+  await Sharing.shareAsync(f.uri, { mimeType: 'application/octet-stream', dialogTitle: 'SCANKO záloha' });
 }
 
 /** Vyberie súbor zálohy a prečíta jeho manifest (bez obnovy). */
@@ -112,14 +112,14 @@ export async function pickBackup(): Promise<{ file: File; man: Manifest } | null
   const h = f.open();
   try {
     const magic = dec(h.readBytesSync(MAGIC.length));
-    if (magic !== MAGIC) throw new Error('Toto nie je záloha SKENKO.');
+    if (magic !== MAGIC) throw new Error('Toto nie je záloha SCANKO.');
     const len = dv(h.readBytesSync(2)).getUint16(0, true);
     const name = dec(h.readBytesSync(len));
     const sz = dv(h.readBytesSync(8));
     const size = sz.getUint32(0, true);
     if (name !== 'manifest.json' || size > 1e6) throw new Error('Záloha je poškodená.');
     const man = JSON.parse(dec(h.readBytesSync(size))) as Manifest;
-    if (man.app !== 'SKENKO') throw new Error('Toto nie je záloha SKENKO.');
+    if (man.app !== 'SCANKO') throw new Error('Toto nie je záloha SCANKO.');
     return { file: f, man };
   } finally {
     h.close();
