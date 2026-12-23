@@ -205,6 +205,64 @@ class SkenkoNativeModule : Module() {
       }.start()
     }.runOnQueue(Queues.MAIN)
 
+    // finálne spracovanie naskenovanej strany v plnom rozlíšení → JPEG (jeden alebo dva pri dvojstrane knihy)
+    AsyncFunction("scanRender") { src: String, quad: List<Double>, rot: Int, filter: String, book: Boolean, outDir: String ->
+      val path = if (src.startsWith("file://")) android.net.Uri.decode(src.removePrefix("file://")) else src
+      val dirPath = if (outDir.startsWith("file://")) android.net.Uri.decode(outDir.removePrefix("file://")) else outDir
+      val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+      if (path.startsWith("content://")) ctx().contentResolver.openInputStream(android.net.Uri.parse(path))?.use { BitmapFactory.decodeStream(it, null, o) }
+      else BitmapFactory.decodeFile(path, o)
+      val tries = intArrayOf(3508, 2600, 1800)
+      var lastErr: Throwable? = null
+      for (maxOut in tries) {
+        try {
+          var sample = 1
+          while (maxOf(o.outWidth, o.outHeight) / (sample * 2) >= maxOut * 1.15) sample *= 2
+          val opts = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 }
+          var bmp = (if (path.startsWith("content://")) ctx().contentResolver.openInputStream(android.net.Uri.parse(path))?.use { BitmapFactory.decodeStream(it, null, opts) }
+            else BitmapFactory.decodeFile(path, opts)) ?: throw IllegalStateException("Fotku sa nepodarilo otvoriť")
+          // otočenie podľa EXIF (rovnaké ako v náhľade strany)
+          val orient = try {
+            if (path.startsWith("content://")) ctx().contentResolver.openInputStream(android.net.Uri.parse(path))?.use { android.media.ExifInterface(it).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1) } ?: 1
+            else android.media.ExifInterface(path).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)
+          } catch (_: Exception) { 1 }
+          val deg = when (orient) { 6 -> 90; 3 -> 180; 8 -> 270; else -> 0 }
+          if (deg != 0) {
+            val m = android.graphics.Matrix().apply { postRotate(deg.toFloat()) }
+            val r = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+            if (r !== bmp) bmp.recycle()
+            bmp = r
+          }
+          val px = IntArray(bmp.width * bmp.height)
+          bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+          val srcImg = ScanEnhance.Img(bmp.width, bmp.height, px)
+          bmp.recycle()
+          var img = ScanEnhance.warp(srcImg, quad.toDoubleArray(), maxOut)
+          img = ScanEnhance.rotate(img, rot)
+          img = ScanEnhance.enhance(img, filter)
+          val parts = if (book && img.w > img.h * 0.9) {
+            val hw = img.w / 2
+            listOf(0 to hw, hw to img.w - hw)
+          } else listOf(0 to img.w)
+          val dir = File(dirPath); dir.mkdirs()
+          val outs = ArrayList<String>()
+          for ((x0, pw) in parts) {
+            val b = Bitmap.createBitmap(pw, img.h, Bitmap.Config.ARGB_8888)
+            b.setPixels(img.px, x0, img.w, 0, 0, pw, img.h)
+            val f = File(dir, "strana-${System.currentTimeMillis()}-${outs.size}.jpg")
+            FileOutputStream(f).use { b.compress(Bitmap.CompressFormat.JPEG, if (filter == "bw") 90 else 93, it) }
+            b.recycle()
+            outs.add("file://" + f.absolutePath)
+          }
+          return@AsyncFunction outs
+        } catch (e: OutOfMemoryError) {
+          lastErr = e
+          System.gc()
+        }
+      }
+      throw IllegalStateException("Málo pamäte na spracovanie strany: ${lastErr?.message}")
+    }
+
     // okraje papiera na uloženej fotke (rovnaký postup ako v náhľade)
     AsyncFunction("detectQuadFile") { uri: String ->
       val path = if (uri.startsWith("file://")) android.net.Uri.decode(uri.removePrefix("file://")) else uri

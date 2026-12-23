@@ -20,7 +20,7 @@ const FILTERS: { k: Filter; l: string }[] = [
   { k: 'noink', l: 'Bez pera' },
 ];
 /** Režim skenovania z appky (kniha, výrez, hárok odpovedí, predvolený filter). */
-let opts: { filter?: Filter; book?: boolean; crop?: boolean; omr?: number } = {};
+let opts: { filter?: Filter; book?: boolean; crop?: boolean; omr?: number; native?: boolean } = {};
 let defFilter: Filter = 'auto';
 try {
   defFilter = (localStorage.getItem('skenko-scan-filter') as Filter) || 'auto';
@@ -309,6 +309,11 @@ $('save').addEventListener('click', async () => {
           btn.disabled = false;
           return show();
         }
+      }
+      if (opts.native) {
+        // finálne spracovanie v plnom rozlíšení urobí appka
+        post({ type: 'pageSpec', i: k++, id: p.id, quad: p.quad, rot: p.rot, filter: p.filter, book: !!opts.book });
+        continue;
       }
       const c = warp(p.img!, p.quad!, p.rot, p.filter, 2480);
       const parts: HTMLCanvasElement[] = [];

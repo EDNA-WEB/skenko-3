@@ -10,7 +10,7 @@ import { File, Directory, Paths } from 'expo-file-system';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, Flashlight, FlashlightOff, Images, X } from 'lucide-react-native';
 import Svg, { Circle, Path, Polygon } from 'react-native-svg';
-import { detectQuadFile, previewQuad } from '../../modules/skenko-native';
+import { detectQuadFile, hasScanRender, previewQuad, scanRender } from '../../modules/skenko-native';
 import { logError } from '../crashlog';
 import { F } from '../theme';
 import { T } from '../components/ui';
@@ -61,12 +61,17 @@ export default function Scanner() {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [picSize, setPicSize] = useState<string | undefined>(undefined);
   const flash = useRef(new Animated.Value(0)).current;
   const webReady = useRef(false);
   const queue = useRef<{ id: string; src: string }[]>([]);
   const out = useRef<string[]>([]);
   const done = useRef(false);
   const opts = useRef(scanOpts()).current;
+  // pôvodné fotky v plnom rozlíšení (finálna strana sa spracuje z nich, nie zo zmenšeniny)
+  const origs = useRef<Record<string, string>>({});
+  const renders = useRef<Promise<string[]>[]>([]);
+  const editorOpts = { ...opts, native: hasScanRender() };
   // živé hľadanie okrajov papiera v náhľade fotoaparátu
   const [live, setLive] = useState<Pt[] | null>(null);
   const liveRef = useRef<Pt[] | null>(null);
@@ -238,7 +243,7 @@ export default function Scanner() {
   }
 
   function addPages(p: { id: string; src: string; hint?: Pt[]; guide?: Pt[] }[]) {
-    if (webReady.current) send({ type: 'add', lang: LANG, opts, pages: p });
+    if (webReady.current) send({ type: 'add', lang: LANG, opts: editorOpts, pages: p });
     else queue.current.push(...p);
   }
 
@@ -278,19 +283,18 @@ export default function Scanner() {
     setBusy(true);
     Animated.sequence([Animated.timing(flash, { toValue: 1, duration: 60, useNativeDriver: true }), Animated.timing(flash, { toValue: 0, duration: 220, useNativeDriver: true })]).start();
     try {
-      const pic = await cam.current.takePictureAsync({ quality: 0.92, shutterSound: false });
+      const pic = await cam.current.takePictureAsync({ quality: 0.95, shutterSound: false });
       if (!pic?.uri) throw new Error('Fotka sa nepodarila');
       const liveHint = hintFor(pic.width, pic.height);
       const p = await prep(pic.uri);
       const fq = await detectQuadFile(p.uri);
       const hint = fq && fq.length === 8 ? [0, 1, 2, 3].map((i) => ({ x: fq[i * 2], y: fq[i * 2 + 1] })) : liveHint;
-      try {
-        new File(pic.uri).delete();
-      } catch {}
+      const id = String(Date.now());
+      origs.current[id] = pic.uri;
       setLastThumb(p.uri);
       const n = count + 1;
       setCount(n);
-      addPages([{ id: String(Date.now()), src: p.src, hint }]);
+      addPages([{ id, src: p.src, hint }]);
       if (opts.max && n >= opts.max) setMode('review');
     } catch (e: any) {
       Alert.alert('Fotoaparát', String(e?.message ?? e));
@@ -308,7 +312,9 @@ export default function Scanner() {
       for (const a of r.assets) {
         const p = await prep(a.uri);
         const fq = await detectQuadFile(p.uri);
-        list.push({ id: `${Date.now()}-${list.length}`, src: p.src, hint: fq && fq.length === 8 ? [0, 1, 2, 3].map((i) => ({ x: fq[i * 2], y: fq[i * 2 + 1] })) : undefined });
+        const gid = `${Date.now()}-${list.length}`;
+        origs.current[gid] = a.uri;
+        list.push({ id: gid, src: p.src, hint: fq && fq.length === 8 ? [0, 1, 2, 3].map((i) => ({ x: fq[i * 2], y: fq[i * 2 + 1] })) : undefined });
         setLastThumb(p.uri);
       }
       setCount((c) => c + list.length);
@@ -334,14 +340,21 @@ export default function Scanner() {
     }
     if (m.type === 'ready') {
       webReady.current = true;
-      if (queue.current.length) send({ type: 'add', lang: LANG, opts, pages: queue.current.splice(0) });
+      if (queue.current.length) send({ type: 'add', lang: LANG, opts: editorOpts, pages: queue.current.splice(0) });
     } else if (m.type === 'addMore') setMode('camera');
     else if (m.type === 'empty') {
       setCount(0);
       setLastThumb(null);
       setMode('camera');
     } else if (m.type === 'cancel') askCancel();
-    else if (m.type === 'page') {
+    else if (m.type === 'pageSpec') {
+      // strana sa spracuje priamo v telefóne v plnom rozlíšení
+      setSaving(true);
+      const dir = new Directory(Paths.cache, 'skenko-sken');
+      if (!dir.exists) dir.create();
+      const src = origs.current[m.id];
+      renders.current[m.i] = scanRender(src, m.quad.flatMap((q: Pt) => [q.x, q.y]), m.rot || 0, m.filter || 'auto', !!m.book, dir.uri);
+    } else if (m.type === 'page') {
       setSaving(true);
       if (m.i === 0) out.current = [];
       const dir = new Directory(Paths.cache, 'skenko-sken');
@@ -352,6 +365,21 @@ export default function Scanner() {
       out.current[m.i] = f.uri;
     } else if (m.type === 'omr') {
       setOmr(m.answers ?? []);
+    } else if (m.type === 'done' && renders.current.length) {
+      const list = renders.current;
+      renders.current = [];
+      Promise.all(list)
+        .then((r) => {
+          for (const u of Object.values(origs.current))
+            try {
+              if (u.startsWith('file://') && u.includes('/cache/')) new File(u).delete();
+            } catch {}
+          close(r.flat());
+        })
+        .catch((e) => {
+          setSaving(false);
+          Alert.alert('Skener', String(e?.message ?? e));
+        });
     } else if (m.type === 'done') {
       close(out.current.filter(Boolean));
     } else if (m.type === 'error') {
@@ -368,7 +396,20 @@ export default function Scanner() {
       {mode === 'camera' && (
         <View style={{ flex: 1 }} onLayout={(e) => setCamSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
           {camOk ? (
-            <CameraView ref={cam} style={StyleSheet.absoluteFill} facing="back" enableTorch={torch} autofocus="on" onCameraReady={() => setReady(true)} animateShutter={false} />
+            <CameraView ref={cam} style={StyleSheet.absoluteFill} facing="back" enableTorch={torch} autofocus="on" pictureSize={picSize} onCameraReady={() => {
+              setReady(true);
+              // najvyššie rozlíšenie fotoaparátu (4:3) – ostrejší sken
+              cam.current
+                ?.getAvailablePictureSizesAsync()
+                .then((list) => {
+                  const best = list
+                    .map((x) => ({ x, wh: x.split('x').map(Number) }))
+                    .filter(({ wh }) => wh.length === 2 && wh[0] > 0 && Math.abs(Math.max(wh[0], wh[1]) / Math.min(wh[0], wh[1]) - 4 / 3) < 0.05)
+                    .sort((a, b) => b.wh[0] * b.wh[1] - a.wh[0] * a.wh[1])[0];
+                  if (best && best.x !== picSize) setPicSize(best.x);
+                })
+                .catch(() => {});
+            }} animateShutter={false} />
           ) : (
             <View style={st.perm}>
               <T style={{ color: '#fff', fontFamily: F.xb, fontSize: 20, textAlign: 'center' }}>SKENKO potrebuje fotoaparát</T>

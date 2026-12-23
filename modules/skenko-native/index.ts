@@ -117,3 +117,11 @@ export async function detectQuadFile(uri: string): Promise<number[] | null> {
     return null;
   }
 }
+/** Je dostupné spracovanie skenu priamo v telefóne (plné rozlíšenie)? */
+export function hasScanRender(): boolean {
+  return !!Native?.scanRender;
+}
+/** Vyrovná perspektívu, osvetlenie a doostrí stranu v plnom rozlíšení. Vráti súbory JPEG (2 pri dvojstrane knihy). */
+export function scanRender(src: string, quad: number[], rot: number, filter: string, book: boolean, outDir: string): Promise<string[]> {
+  return Native.scanRender(src, quad, rot, filter, book, outDir);
+}

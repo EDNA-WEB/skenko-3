@@ -142,7 +142,8 @@
         {
           "calendarPermission": "SKENKO zobrazí udalosti z kalendára v telefóne, ak to zapneš."
         }
-      ]
+      ],
+      "./plugins/withLargeHeap"
     ]
   }
 }
