@@ -73,17 +73,13 @@ let renderToken = 0;
 async function ensure(p: Page) {
   if (!p.img) p.img = await loadImage(p.src);
   if (!p.quad) {
-    const r = detect(p.img);
-    // okraje z živého náhľadu fotoaparátu, keď ich na fotke samotnej nenájde isto
     const clamp = (q: Quad) => q.map((v) => ({ x: Math.min(1, Math.max(0, v.x)), y: Math.min(1, Math.max(0, v.y)) })) as Quad;
-    if (!r.found && p.hint) {
+    if (p.hint) {
+      // okraje už našla appka (priamo v telefóne)
       p.quad = clamp(p.hint);
       p.found = true;
-    } else if (!r.found && p.guide) {
-      // nenašiel – oreže aspoň podľa žltého rámu z fotoaparátu (nie celá fotka s rukou)
-      p.quad = clamp(p.guide);
-      p.found = false;
     } else {
+      const r = detect(p.img);
       p.quad = r.quad;
       p.found = r.found;
     }

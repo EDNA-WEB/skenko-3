@@ -31,6 +31,7 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.Promise
+import androidx.camera.view.PreviewView
 
 /** Rozpoznanie textu (Google ML Kit cez Služby Google Play) – vlastný modul SKENKO. */
 class SkenkoNativeModule : Module() {
@@ -149,6 +150,12 @@ class SkenkoNativeModule : Module() {
     return mapOf("uri" to Uri.fromFile(f).toString(), "width" to pw, "height" to ph, "faces" to faces.size, "tilt" to tilt.toDouble())
   }
 
+  private fun findPreview(v: android.view.View): PreviewView? {
+    if (v is PreviewView && v.isShown) return v
+    if (v is android.view.ViewGroup) for (i in 0 until v.childCount) findPreview(v.getChildAt(i))?.let { return it }
+    return null
+  }
+
   private fun findPreviewView(v: android.view.View): android.view.View? {
     if (v.javaClass.name.endsWith("PreviewView")) return v
     if (v is android.view.ViewGroup) for (i in 0 until v.childCount) findPreviewView(v.getChildAt(i))?.let { return it }
@@ -179,12 +186,14 @@ class SkenkoNativeModule : Module() {
 
     // živé hľadanie okrajov papiera priamo v Kotline (bez WebView)
     AsyncFunction("previewQuad") { tag: Int, promise: Promise ->
-      val root = try { appContext.findView<android.view.View>(tag) } catch (_: Exception) { null }
-      if (root == null) { promise.resolve(mapOf("status" to "noview")); return@AsyncFunction }
-      val pv = findPreviewView(root)
+      // náhľad hľadá v celom okne (spoľahlivejšie než podľa čísla zobrazenia)
+      val act = appContext.currentActivity
+      var pv: PreviewView? = null
+      try { pv = (appContext.findView<android.view.View>(tag))?.let { findPreview(it) } } catch (_: Throwable) {}
+      if (pv == null) pv = act?.window?.decorView?.let { findPreview(it) }
       if (pv == null) { promise.resolve(mapOf("status" to "nopreview")); return@AsyncFunction }
-      val bmp = try { pv.javaClass.getMethod("getBitmap").invoke(pv) as? Bitmap } catch (_: Exception) { null }
-      if (bmp == null) { promise.resolve(mapOf("status" to "noframe")); return@AsyncFunction }
+      val bmp = try { pv.bitmap } catch (e: Throwable) { null }
+      if (bmp == null) { promise.resolve(mapOf("status" to "noframe:" + pv.implementationMode)); return@AsyncFunction }
       Thread {
         try {
           val q = EdgeDetect.detect(bmp, 300)
@@ -195,6 +204,19 @@ class SkenkoNativeModule : Module() {
         }
       }.start()
     }.runOnQueue(Queues.MAIN)
+
+    // okraje papiera na uloženej fotke (rovnaký postup ako v náhľade)
+    AsyncFunction("detectQuadFile") { uri: String ->
+      val path = if (uri.startsWith("file://")) android.net.Uri.decode(uri.removePrefix("file://")) else uri
+      val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+      BitmapFactory.decodeFile(path, o)
+      var sample = 1
+      while (maxOf(o.outWidth, o.outHeight) / (sample * 2) >= 500) sample *= 2
+      val bmp = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return@AsyncFunction null
+      val q = EdgeDetect.detect(bmp, 360)
+      bmp.recycle()
+      q?.toList()
+    }
 
     // ---- úprava nahrávok ----
     AsyncFunction("audioAnalyze") { src: String, windowMs: Int -> AudioEdit.analyze(src, windowMs) }

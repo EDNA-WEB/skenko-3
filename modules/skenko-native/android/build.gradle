@@ -16,6 +16,8 @@ android {
 
 dependencies {
   implementation 'com.facebook.react:react-android'
+  // náhľad fotoaparátu (rovnaká verzia ako expo-camera) – živé hľadanie okrajov papiera
+  compileOnly 'androidx.camera:camera-view:1.6.0'
   // model na rozpoznanie textu sa sťahuje cez Služby Google Play (rovnaký model, menšia appka)
   implementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.1'
   implementation 'com.google.android.gms:play-services-base:18.5.0'

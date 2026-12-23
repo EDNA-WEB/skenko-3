@@ -10,7 +10,7 @@ import { File, Directory, Paths } from 'expo-file-system';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, Flashlight, FlashlightOff, Images, X } from 'lucide-react-native';
 import Svg, { Circle, Path, Polygon } from 'react-native-svg';
-import { previewQuad } from '../../modules/skenko-native';
+import { detectQuadFile, previewQuad } from '../../modules/skenko-native';
 import { logError } from '../crashlog';
 import { F } from '../theme';
 import { T } from '../components/ui';
@@ -73,6 +73,7 @@ export default function Scanner() {
   const miss = useRef(0);
   const liveId = useRef(0);
   const fails = useRef(0);
+  const [liveErr, setLiveErr] = useState<string | null>(null);
   const liveWait = useRef<((q: Pt[] | null | undefined) => void) | null>(null);
   const [camSize, setCamSize] = useState({ w: 0, h: 0 });
 
@@ -96,7 +97,7 @@ export default function Scanner() {
   const send = (m: any) => web.current?.injectJavaScript(`window.__skenko && window.__skenko(${JSON.stringify(m)}); true;`);
 
   useEffect(() => {
-    if (mode !== 'camera' || !ready || !perm?.granted) {
+    if (mode !== 'camera' || !perm?.granted) {
       liveRef.current = null;
       setLive(null);
       return;
@@ -109,12 +110,14 @@ export default function Scanner() {
         const t0 = Date.now();
         try {
           const tag = cam.current ? findNodeHandle(cam.current as any) : null;
-          const r = tag ? await previewQuad(tag) : { status: 'notag' };
+          const r = await previewQuad(tag ?? -1);
           if (dead) break;
           if (r.status !== 'ok') {
-            if (++fails.current === 15) logError(new Error(`Živé okraje nefungujú: ${r.status}${(r as any).error ? ' ' + (r as any).error : ''}`), { where: 'scanner-live' });
+            if (++fails.current === 8) setLiveErr(r.status);
+            if (fails.current === 15) logError(new Error(`Živé okraje nefungujú: ${r.status}${(r as any).error ? ' ' + (r as any).error : ''}`), { where: 'scanner-live' });
           } else {
             fails.current = 0;
+            setLiveErr(null);
             const a = r.quad;
             const q = a && a.length === 8 ? [0, 1, 2, 3].map((i) => ({ x: a[i * 2], y: a[i * 2 + 1] })) : null;
             if (q) {
@@ -129,14 +132,16 @@ export default function Scanner() {
               setLive(null);
             }
           }
-        } catch {}
+        } catch (e: any) {
+          if (++fails.current === 8) setLiveErr(String(e?.message ?? e).slice(0, 60));
+        }
         await sleep(Math.max(60, 220 - (Date.now() - t0)));
       }
     })();
     return () => {
       dead = true;
     };
-  }, [mode, ready, perm?.granted]);
+  }, [mode, perm?.granted]);
 
   /** Okraje zo živého náhľadu prepočítané na súradnice fotky (náhľad je orezaný na výšku obrazovky). */
   function toPhoto(q: Pt[], pw: number, ph: number): Pt[] {
@@ -204,16 +209,17 @@ export default function Scanner() {
     try {
       const pic = await cam.current.takePictureAsync({ quality: 0.92, shutterSound: false });
       if (!pic?.uri) throw new Error('Fotka sa nepodarila');
-      const hint = hintFor(pic.width, pic.height);
-      const guide = guideFor(pic.width, pic.height);
+      const liveHint = hintFor(pic.width, pic.height);
       const p = await prep(pic.uri);
+      const fq = await detectQuadFile(p.uri);
+      const hint = fq && fq.length === 8 ? [0, 1, 2, 3].map((i) => ({ x: fq[i * 2], y: fq[i * 2 + 1] })) : liveHint;
       try {
         new File(pic.uri).delete();
       } catch {}
       setLastThumb(p.uri);
       const n = count + 1;
       setCount(n);
-      addPages([{ id: String(Date.now()), src: p.src, hint, guide }]);
+      addPages([{ id: String(Date.now()), src: p.src, hint }]);
       if (opts.max && n >= opts.max) setMode('review');
     } catch (e: any) {
       Alert.alert('Fotoaparát', String(e?.message ?? e));
@@ -227,10 +233,11 @@ export default function Scanner() {
     if (r.canceled || !r.assets.length) return;
     setBusy(true);
     try {
-      const list: { id: string; src: string }[] = [];
+      const list: { id: string; src: string; hint?: Pt[] }[] = [];
       for (const a of r.assets) {
         const p = await prep(a.uri);
-        list.push({ id: `${Date.now()}-${list.length}`, src: p.src });
+        const fq = await detectQuadFile(p.uri);
+        list.push({ id: `${Date.now()}-${list.length}`, src: p.src, hint: fq && fq.length === 8 ? [0, 1, 2, 3].map((i) => ({ x: fq[i * 2], y: fq[i * 2 + 1] })) : undefined });
         setLastThumb(p.uri);
       }
       setCount((c) => c + list.length);
@@ -303,18 +310,11 @@ export default function Scanner() {
           {/* rám – značka SKENKO */}
           {camOk && live && camSize.w > 0 && (
             <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width={camSize.w} height={camSize.h}>
-              <Polygon points={live.map((p) => `${p.x * camSize.w},${p.y * camSize.h}`).join(' ')} fill={Y} fillOpacity={0.16} stroke={Y} strokeWidth={3.5} strokeLinejoin="round" />
+              <Polygon points={live.map((p) => `${p.x * camSize.w},${p.y * camSize.h}`).join(' ')} fill={Y} fillOpacity={0.12} stroke={Y} strokeWidth={3} strokeLinejoin="round" />
               {live.map((p, i) => (
-                <Circle key={i} cx={p.x * camSize.w} cy={p.y * camSize.h} r={7} fill={Y} stroke="#111" strokeWidth={1.5} />
+                <Circle key={i} cx={p.x * camSize.w} cy={p.y * camSize.h} r={5} fill={Y} />
               ))}
             </Svg>
-          )}
-          {camOk && !live && (
-            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
-              <Svg width={fw} height={fh}>
-                <Path d={corners(fw, fh)} stroke={Y} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-              </Svg>
-            </View>
           )}
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#fff', opacity: flash }]} />
 
@@ -324,7 +324,7 @@ export default function Scanner() {
             </Pressable>
             <View style={st.pill}>
               <T style={{ color: '#fff', fontFamily: F.b, fontSize: 13.5 }}>
-                {live ? 'Papier nájdený – odfoť' : opts.steps?.[count] ?? (count ? (opts.omr ? `Hárok ${count + 1}` : `Strana ${count + 1}`) : opts.title ?? 'Namier na papier')}
+                {live ? 'Papier nájdený – odfoť' : liveErr ? `Hľadanie okrajov nefunguje (${liveErr})` : opts.steps?.[count] ?? (count ? (opts.omr ? `Hárok ${count + 1}` : `Strana ${count + 1}`) : opts.title ?? 'Namier na papier')}
               </T>
             </View>
             <Pressable style={st.round} onPress={() => setTorch((t) => !t)} hitSlop={8}>

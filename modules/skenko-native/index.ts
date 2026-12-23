@@ -109,3 +109,11 @@ export function previewQuad(viewTag: number): Promise<{ status: string; quad?: n
   if (!Native?.previewQuad) return Promise.resolve({ status: 'unavailable' });
   return Native.previewQuad(viewTag);
 }
+/** Okraje papiera na fotke (súbor) – [x0,y0,…,x3,y3] v rozsahu 0..1 alebo null. */
+export async function detectQuadFile(uri: string): Promise<number[] | null> {
+  try {
+    return Native?.detectQuadFile ? await Native.detectQuadFile(uri) : null;
+  } catch {
+    return null;
+  }
+}
