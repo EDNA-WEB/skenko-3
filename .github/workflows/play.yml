@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-aab
@@ -32,6 +32,11 @@ jobs:
 
       - name: Inštalácia balíčkov
         run: npm ci
+
+      - name: Číslo verzie
+        run: |
+          VC=$((100 + ${{ github.run_number }}))
+          node -e "const f='app.json';const j=JSON.parse(require('fs').readFileSync(f));j.expo.version='1.0.'+$VC;j.expo.android.versionCode=$VC;require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
 
       - name: Vygenerovanie Android projektu
         run: npx expo prebuild --platform android --no-install
@@ -87,3 +92,20 @@ jobs:
           name: SKENKO-3-google-play
           path: android/app/build/outputs/bundle/release/app-release.aab
           retention-days: 30
+
+      - name: Vydanie AAB na GitHub (stiahnutie)
+        run: |
+          VC=$((100 + ${{ github.run_number }}))
+          mkdir -p out && cp android/app/build/outputs/bundle/release/app-release.aab out/SKENKO-3-google-play.aab
+          echo "VC=$VC" >> $GITHUB_ENV
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: play-${{ env.VC }}
+          name: SKENKO 3 – Google Play balík (versionCode ${{ env.VC }})
+          body: |
+            Súbor **SKENKO-3-google-play.aab** nahraj do Play Console (Testovanie → Uzavreté testovanie → Vytvoriť vydanie).
+            Developed by Matúš Bereš
+          files: out/SKENKO-3-google-play.aab
+          prerelease: true
+          make_latest: false
