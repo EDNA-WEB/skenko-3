@@ -8,11 +8,60 @@ import fontkit from '@pdf-lib/fontkit';
 import { I } from './icons';
 
 // ---------- pdf.js worker (vložený do jedného súboru) ----------
-try {
-  const url = URL.createObjectURL(new Blob([workerSrc], { type: 'text/javascript' }));
-  pdfjs.GlobalWorkerOptions.workerSrc = url;
-  pdfjs.GlobalWorkerOptions.workerPort = new Worker(url, { type: 'module' });
-} catch {}
+// Klasický worker (nie „module“) – funguje aj v starších / prísnejších WebView. Keby worker
+// neodpovedal, PDF sa otvorí bez neho priamo na stránke (pomalšie, ale vždy).
+const exp = /export\s*\{\s*([\w$]+)\s+as\s+WorkerMessageHandler\s*\}\s*;?\s*$/.exec(workerSrc);
+const WORKER_CLASSIC = exp ? workerSrc.slice(0, exp.index) + `;self.pdfjsWorker={WorkerMessageHandler:${exp[1]}};` : workerSrc;
+const workerUrl = URL.createObjectURL(new Blob([WORKER_CLASSIC], { type: 'text/javascript' }));
+pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+let useWorker = true;
+function freshPort() {
+  if (!useWorker) return null;
+  try {
+    return new Worker(workerUrl);
+  } catch {
+    useWorker = false;
+    return null;
+  }
+}
+let mainThreadReady: Promise<void> | null = null;
+function mainThreadWorker() {
+  if (!mainThreadReady)
+    mainThreadReady = new Promise<void>((res, rej) => {
+      const sc = document.createElement('script');
+      sc.src = workerUrl;
+      sc.onload = () => ((window as any).pdfjsWorker ? res() : rej(new Error('pdf worker')));
+      sc.onerror = () => rej(new Error('pdf worker script'));
+      document.head.appendChild(sc);
+    });
+  return mainThreadReady;
+}
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise((res, rej) => {
+    const t = setTimeout(() => rej(Object.assign(new Error('timeout'), { name: 'Timeout' })), ms);
+    p.then((v) => (clearTimeout(t), res(v)), (e) => (clearTimeout(t), rej(e)));
+  });
+}
+async function openDoc(data: Uint8Array): Promise<any> {
+  if (useWorker) {
+    const port = freshPort();
+    if (port) {
+      const task = pdfjs.getDocument({ data: data.slice(), isEvalSupported: false, disableFontFace: false, worker: pdfjs.PDFWorker.fromPort({ port }) } as any);
+      try {
+        return await withTimeout(task.promise, 8000);
+      } catch (e: any) {
+        if (e?.name !== 'Timeout') throw e;
+        useWorker = false;
+        task.destroy().catch(() => {});
+        try {
+          port.terminate();
+        } catch {}
+      }
+    }
+  }
+  await mainThreadWorker();
+  return pdfjs.getDocument({ data: data.slice(), isEvalSupported: false, disableFontFace: false }).promise;
+}
 
 // ---------- typy ----------
 type Kind = 'hl' | 'ink' | 'text' | 'img' | 'note' | 'box';
@@ -234,7 +283,7 @@ $('pal').addEventListener('click', (e) => {
 // ---------- načítanie ----------
 async function loadBytes(b: Uint8Array) {
   bytes = b;
-  pdf = await pdfjs.getDocument({ data: b.slice(), isEvalSupported: false, disableFontFace: false }).promise;
+  pdf = await openDoc(b);
   pages = [];
   pagesEl.innerHTML = '';
   for (let i = 0; i < pdf.numPages; i++) {
@@ -1123,6 +1172,8 @@ function xhr(url: string): Promise<Uint8Array> {
     x.responseType = 'arraybuffer';
     x.onload = () => (x.status === 200 || x.status === 0) && x.response && x.response.byteLength ? res(new Uint8Array(x.response)) : rej(new Error('xhr ' + x.status));
     x.onerror = () => rej(new Error('xhr'));
+    x.timeout = 10000;
+    x.ontimeout = () => rej(new Error('xhr timeout'));
     x.send();
   });
 }

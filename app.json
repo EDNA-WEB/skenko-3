@@ -2,7 +2,7 @@
   "expo": {
     "name": "SKENKO 3",
     "slug": "skenko-3",
-    "version": "1.4.0",
+    "version": "1.0.15",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",

@@ -33,6 +33,11 @@ jobs:
       - name: Inštalácia balíčkov
         run: npm ci
 
+      - name: Číslo verzie (rovnaké ako názov vydania)
+        run: |
+          node -e "const f='app.json';const j=JSON.parse(require('fs').readFileSync(f));j.expo.version='1.0.${{ github.run_number }}';j.expo.android.versionCode=${{ github.run_number }};require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          grep -n '"version"\|versionCode' app.json
+
       - name: Vygenerovanie Android projektu
         run: npx expo prebuild --platform android --no-install
         env:
