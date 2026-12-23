@@ -30,6 +30,7 @@ import java.nio.ByteOrder
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.functions.Queues
+import expo.modules.kotlin.Promise
 
 /** Rozpoznanie textu (Google ML Kit cez Služby Google Play) – vlastný modul SKENKO. */
 class SkenkoNativeModule : Module() {
@@ -174,6 +175,25 @@ class SkenkoNativeModule : Module() {
       small.compress(Bitmap.CompressFormat.JPEG, 70, out)
       small.recycle()
       mapOf("b64" to android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP), "w" to sw, "h" to sh)
+    }.runOnQueue(Queues.MAIN)
+
+    // živé hľadanie okrajov papiera priamo v Kotline (bez WebView)
+    AsyncFunction("previewQuad") { tag: Int, promise: Promise ->
+      val root = try { appContext.findView<android.view.View>(tag) } catch (_: Exception) { null }
+      if (root == null) { promise.resolve(mapOf("status" to "noview")); return@AsyncFunction }
+      val pv = findPreviewView(root)
+      if (pv == null) { promise.resolve(mapOf("status" to "nopreview")); return@AsyncFunction }
+      val bmp = try { pv.javaClass.getMethod("getBitmap").invoke(pv) as? Bitmap } catch (_: Exception) { null }
+      if (bmp == null) { promise.resolve(mapOf("status" to "noframe")); return@AsyncFunction }
+      Thread {
+        try {
+          val q = EdgeDetect.detect(bmp, 220)
+          bmp.recycle()
+          promise.resolve(mapOf("status" to "ok", "quad" to q?.toList()))
+        } catch (e: Throwable) {
+          promise.resolve(mapOf("status" to "error", "error" to (e.message ?: e.toString())))
+        }
+      }.start()
     }.runOnQueue(Queues.MAIN)
 
     // ---- úprava nahrávok ----

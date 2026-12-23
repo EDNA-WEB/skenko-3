@@ -104,3 +104,8 @@ export function previewFrame(viewTag: number, maxSide = 260): Promise<{ b64: str
   if (!Native?.previewFrame) return Promise.resolve(null);
   return Native.previewFrame(viewTag, maxSide);
 }
+/** Nájde okraje papiera v aktuálnom náhľade fotoaparátu (priamo v telefóne). quad = [x0,y0,…,x3,y3] v rozsahu 0..1. */
+export function previewQuad(viewTag: number): Promise<{ status: string; quad?: number[] | null; error?: string }> {
+  if (!Native?.previewQuad) return Promise.resolve({ status: 'unavailable' });
+  return Native.previewQuad(viewTag);
+}

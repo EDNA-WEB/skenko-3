@@ -10,7 +10,8 @@ import { File, Directory, Paths } from 'expo-file-system';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, Flashlight, FlashlightOff, Images, X } from 'lucide-react-native';
 import Svg, { Circle, Path, Polygon } from 'react-native-svg';
-import { previewFrame } from '../../modules/skenko-native';
+import { previewQuad } from '../../modules/skenko-native';
+import { logError } from '../crashlog';
 import { F } from '../theme';
 import { T } from '../components/ui';
 import { editorHtml } from '../editorHtml';
@@ -71,6 +72,7 @@ export default function Scanner() {
   const liveRef = useRef<Pt[] | null>(null);
   const miss = useRef(0);
   const liveId = useRef(0);
+  const fails = useRef(0);
   const liveWait = useRef<((q: Pt[] | null | undefined) => void) | null>(null);
   const [camSize, setCamSize] = useState({ w: 0, h: 0 });
 
@@ -107,29 +109,24 @@ export default function Scanner() {
         const t0 = Date.now();
         try {
           const tag = cam.current ? findNodeHandle(cam.current as any) : null;
-          if (tag && webReady.current) {
-            const f = await previewFrame(tag, 260);
-            if (f && !dead) {
-              const id = ++liveId.current;
-              const q = await new Promise<Pt[] | null | undefined>((res) => {
-                liveWait.current = res;
-                send({ type: 'live', id, src: `data:image/jpeg;base64,${f.b64}` });
-                setTimeout(() => res(undefined), 1500);
-              });
-              liveWait.current = null;
-              if (!dead && q !== undefined) {
-                if (q && q.length === 4) {
-                  miss.current = 0;
-                  const prev = liveRef.current;
-                  // plynulý pohyb rámu
-                  const next = prev ? q.map((p, i) => ({ x: prev[i].x * 0.4 + p.x * 0.6, y: prev[i].y * 0.4 + p.y * 0.6 })) : q;
-                  liveRef.current = next;
-                  setLive(next);
-                } else if (++miss.current >= 3) {
-                  liveRef.current = null;
-                  setLive(null);
-                }
-              }
+          const r = tag ? await previewQuad(tag) : { status: 'notag' };
+          if (dead) break;
+          if (r.status !== 'ok') {
+            if (++fails.current === 15) logError(new Error(`Živé okraje nefungujú: ${r.status}${(r as any).error ? ' ' + (r as any).error : ''}`), { where: 'scanner-live' });
+          } else {
+            fails.current = 0;
+            const a = r.quad;
+            const q = a && a.length === 8 ? [0, 1, 2, 3].map((i) => ({ x: a[i * 2], y: a[i * 2 + 1] })) : null;
+            if (q) {
+              miss.current = 0;
+              const prev = liveRef.current;
+              // plynulý pohyb rámu
+              const next = prev ? q.map((p, i) => ({ x: prev[i].x * 0.4 + p.x * 0.6, y: prev[i].y * 0.4 + p.y * 0.6 })) : q;
+              liveRef.current = next;
+              setLive(next);
+            } else if (++miss.current >= 3) {
+              liveRef.current = null;
+              setLive(null);
             }
           }
         } catch {}
