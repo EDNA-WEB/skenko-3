@@ -1,3 +1,4 @@
+import '../../shared/polyfills.js';
 import { tileIcon, toolIcon } from '../../shared/toolIcons';
 import { setLang, tr as trUi } from '../../shared/i18n';
 import { askText, confirmBox, setDialogAccent } from '../../shared/dialog';

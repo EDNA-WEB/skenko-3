@@ -1,3 +1,4 @@
+import '../../shared/polyfills.js';
 import { tileIcon, toolIcon } from '../../shared/toolIcons';
 import { cleanWordHtml } from './pasteWord';
 import { setLang, tr } from '../../shared/i18n';

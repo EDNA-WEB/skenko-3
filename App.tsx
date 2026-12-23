@@ -49,6 +49,7 @@ import NoteEditor from './src/screens/NoteEditor';
 import { flushNotes, loadNotes } from './src/notes';
 import SlidesHome, { importSlides, newSlidesFile } from './src/screens/SlidesHome';
 import { usePresenting } from './src/presenting';
+import { useTabsHidden } from './src/tabsHidden';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 installI18n();
@@ -116,6 +117,7 @@ function Root() {
   const navState = useNav();
   const insets0 = useSafeAreaInsets();
   const presenting = usePresenting();
+  const tabsHidden = useTabsHidden();
   // pri prezentovaní ide editor cez celú obrazovku
   const insets = presenting ? { top: 0, bottom: 0, left: 0, right: 0 } : insets0;
   const [showOnb, setShowOnb] = useState(!UI.onboarded);
@@ -238,7 +240,7 @@ function Root() {
           <Plus size={30} color="#111" strokeWidth={2.4} />
         </Pressable>
       )}
-      {showTabs && <BottomBar tab={navState.tab} bottom={insets.bottom} />}
+      {showTabs && !tabsHidden && <BottomBar tab={navState.tab} bottom={insets.bottom} />}
       <CreateMenu visible={navState.createOpen} actions={actions} />
       <ModuleSwitcher visible={navState.switcherOpen} current={mod} />
       <Busy text={navState.busy} />

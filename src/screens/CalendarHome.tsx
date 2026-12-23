@@ -11,6 +11,7 @@ import { DAY, Occ, addDays, dayStart, fmtTime, getPrefs, holidayOf, holidays, mo
 import { phoneOccurrences } from '../phoneCal';
 import { LOCALE, tr } from '../i18n';
 import { Dictation } from './NoteEditor';
+import { setTabsHidden } from '../tabsHidden';
 import { parseEvent } from '../voiceEvent';
 
 const M = MODULES.cal;
@@ -427,6 +428,11 @@ export default function CalendarHome() {
   const view = getPrefs().view as View_;
   const [sel, setSel] = useSelDay();
   const [voice, setVoice] = useState(false);
+  // počas diktovania skry spodnú lištu, aby neprekrývala mikrofón
+  useEffect(() => {
+    setTabsHidden(voice);
+    return () => setTabsHidden(false);
+  }, [voice]);
   const sd = new Date(sel);
   const y = sd.getFullYear();
   const m = sd.getMonth();
@@ -531,7 +537,7 @@ export default function CalendarHome() {
           <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
             <T style={st.voiceHint}>{'Napr. „zajtra o ôsmej obhliadka Sobrance“'}</T>
             <Dictation
-              bottom={0}
+              bottom={safeB}
               onCancel={() => setVoice(false)}
               onDone={(t) => {
                 setVoice(false);

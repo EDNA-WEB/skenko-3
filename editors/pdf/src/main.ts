@@ -1,3 +1,4 @@
+import '../../shared/polyfills.js';
 import { toolIcon } from '../../shared/toolIcons';
 import { setLang, tr } from '../../shared/i18n';
 import './style.css';

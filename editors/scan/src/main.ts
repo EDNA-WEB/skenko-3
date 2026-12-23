@@ -1,3 +1,4 @@
+import '../../shared/polyfills.js';
 import { setLang } from '../../shared/i18n';
 import './style.css';
 import { I } from './icons';
