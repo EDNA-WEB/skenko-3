@@ -97,3 +97,10 @@ export function audioRender(src: string, dst: string, ranges: [number, number][]
   if (!Native?.audioRender) return Promise.reject(new Error('Úprava nahrávok nie je dostupná'));
   return Native.audioRender(src, dst, ranges, gain);
 }
+
+// ---- živý náhľad fotoaparátu ----
+/** Aktuálny obraz náhľadu fotoaparátu (malý JPEG v base64), presne ako ho vidí používateľ. */
+export function previewFrame(viewTag: number, maxSide = 260): Promise<{ b64: string; w: number; h: number } | null> {
+  if (!Native?.previewFrame) return Promise.resolve(null);
+  return Native.previewFrame(viewTag, maxSide);
+}

@@ -214,8 +214,8 @@ export function polyArea(q: Quad) {
 }
 
 /** Nájde okraje dokumentu na fotke. Keď si nie je istý, vráti rám s malým okrajom. */
-export function detect(img: HTMLImageElement): { quad: Quad; found: boolean } {
-  const { gray, w, h } = grayOf(img, 360);
+export function detect(img: HTMLImageElement, fast = false): { quad: Quad; found: boolean } {
+  const { gray, w, h } = grayOf(img, fast ? 220 : 360);
   const g = blur(gray, w, h, 2);
   // 1) hrany (Sobel) – papier na podobne svetlom stole
   const mag = new Float32Array(w * h);
@@ -238,8 +238,8 @@ export function detect(img: HTMLImageElement): { quad: Quad; found: boolean } {
     if (r) cands.push({ ...r, rank });
   };
   // 1) hrany (Sobel) pri viacerých citlivostiach – papier na podobne svetlom stole, rozmazaná fotka
-  for (const th of [Math.max(et, mmax * 0.12), mmax * 0.07, mmax * 0.2, mmax * 0.04])
-    for (const dil of [1, 2]) {
+  for (const th of fast ? [Math.max(et, mmax * 0.12), mmax * 0.07] : [Math.max(et, mmax * 0.12), mmax * 0.07, mmax * 0.2, mmax * 0.04])
+    for (const dil of fast ? [1] : [1, 2]) {
       rank = dil === 1 ? 0 : 1;
       const edge = new Uint8Array(w * h);
       for (let i = 0; i < edge.length; i++) edge[i] = mag[i] > th ? 1 : 0;
@@ -280,9 +280,9 @@ export function detect(img: HTMLImageElement): { quad: Quad; found: boolean } {
   // 2) jas – biely papier na tmavšom podklade (aj keď papier presahuje okraj fotky)
   rank = 2;
   const g2 = blur(gray, w, h, 5);
-  for (const src of [g, g2]) {
+  for (const src of fast ? [g] : [g, g2]) {
     const th = otsu(src);
-    for (const off of [0, -12, 12]) {
+    for (const off of fast ? [0] : [0, -12, 12]) {
       const bright = new Uint8Array(w * h);
       for (let i = 0; i < bright.length; i++) bright[i] = src[i] > th + off ? 1 : 0;
       tryMask(bright);
@@ -290,7 +290,7 @@ export function detect(img: HTMLImageElement): { quad: Quad; found: boolean } {
   }
   rank = 3;
   // 3) farba podobná stredu fotky (papier je zvyčajne v strede záberu)
-  {
+  if (!fast) {
     const cxp = (w / 2) | 0,
       cyp = (h / 2) | 0;
     let ref = 0,

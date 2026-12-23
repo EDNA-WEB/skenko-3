@@ -612,6 +612,7 @@ export const CS: Record<string, string> = {
   "Tvoje súbory sú v poriadku. Chybu som si zapísal – ak ju pošleš autorovi, rýchlejšie ju opraví.": "Tvoje soubory jsou v pořádku. Chybu jsem si zapsal – když ji pošleš autorovi, rychleji ji opraví.",
   "Späť na začiatok": "Zpět na začátek",
   "Poslať popis chyby": "Poslat popis chyby",
+  "Papier nájdený – odfoť": "Papír nalezen – vyfoť",
   "Upraviť nahrávku": "Upravit nahrávku",
   "Orezať": "Oříznout",
   "Vystrihnúť": "Vystřihnout",

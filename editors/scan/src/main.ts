@@ -3,7 +3,7 @@ import './style.css';
 import { I } from './icons';
 import { Filter, Quad, detect, loadImage, readOmr, warp } from './vision';
 
-type Page = { id: string; src: string; img?: HTMLImageElement; quad?: Quad; found?: boolean; rot: number; filter: Filter; thumb?: string };
+type Page = { id: string; src: string; img?: HTMLImageElement; quad?: Quad; found?: boolean; rot: number; filter: Filter; thumb?: string; hint?: Quad };
 
 const post = (m: any) => {
   const w = window as any;
@@ -73,8 +73,14 @@ async function ensure(p: Page) {
   if (!p.img) p.img = await loadImage(p.src);
   if (!p.quad) {
     const r = detect(p.img);
-    p.quad = r.quad;
-    p.found = r.found;
+    // okraje z živého náhľadu fotoaparátu, keď ich na fotke samotnej nenájde isto
+    if (!r.found && p.hint) {
+      p.quad = p.hint.map((q) => ({ x: Math.min(1, Math.max(0, q.x)), y: Math.min(1, Math.max(0, q.y)) })) as Quad;
+      p.found = true;
+    } else {
+      p.quad = r.quad;
+      p.found = r.found;
+    }
   }
 }
 async function preview(p: Page, max = 1400) {
@@ -344,10 +350,21 @@ window.addEventListener('resize', () => mode === 'edges' && drawPoly());
         pl: { 'Okraje': 'Kadrowanie', 'Okraje papiera som nenašiel isto – skontroluj ich cez „Okraje“': 'Nie znalazłem pewnie krawędzi papieru – sprawdź je przez „Kadrowanie”' },
       },
     );
+  if (m.type === 'live') {
+    // živé hľadanie okrajov v náhľade fotoaparátu
+    try {
+      const img = await loadImage(m.src);
+      const r = detect(img, true);
+      post({ type: 'live', id: m.id, quad: r.found ? r.quad : null });
+    } catch {
+      post({ type: 'live', id: m.id, quad: null });
+    }
+    return;
+  }
   if (m.type === 'add') {
     const first = pages.length;
     if (m.opts) opts = m.opts;
-    for (const s of m.pages as { id: string; src: string }[]) pages.push({ id: s.id, src: s.src, rot: 0, filter: opts.filter ?? defFilter });
+    for (const s of m.pages as { id: string; src: string; hint?: Quad }[]) pages.push({ id: s.id, src: s.src, hint: s.hint, rot: 0, filter: opts.filter ?? defFilter });
     cur = first;
     mode = opts.crop ? 'edges' : 'view';
     document.querySelector('#acts [data-a="edges"]')?.classList.toggle('on', mode === 'edges');

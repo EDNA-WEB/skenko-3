@@ -1,6 +1,6 @@
 import { LANG } from '../i18n';
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Animated, BackHandler, Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, Animated, BackHandler, Image, Pressable, StyleSheet, View, findNodeHandle, useWindowDimensions } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { WebView as RNWebView } from 'react-native-webview';
 const WebView: any = RNWebView;
@@ -9,7 +9,8 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { File, Directory, Paths } from 'expo-file-system';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, Flashlight, FlashlightOff, Images, X } from 'lucide-react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Path, Polygon } from 'react-native-svg';
+import { previewFrame } from '../../modules/skenko-native';
 import { F } from '../theme';
 import { T } from '../components/ui';
 import { editorHtml } from '../editorHtml';
@@ -32,6 +33,7 @@ function corners(w: number, h: number) {
 const DARK = '#101214';
 
 /** Pripraví fotku na spracovanie: správne otočená, max. 2600 px, JPEG ako data URL. */
+type Pt = { x: number; y: number };
 async function prep(uri: string) {
   const first = await ImageManipulator.manipulate(uri).renderAsync();
   const max = Math.max(first.width, first.height);
@@ -39,7 +41,7 @@ async function prep(uri: string) {
   if (max > 2600) ctx.resize(first.width >= first.height ? { width: 2600 } : { height: 2600 });
   const img = await ctx.renderAsync();
   const out = await img.saveAsync({ format: SaveFormat.JPEG, compress: 0.9, base64: true });
-  return { src: `data:image/jpeg;base64,${out.base64}`, uri: out.uri };
+  return { src: `data:image/jpeg;base64,${out.base64}`, uri: out.uri, w: img.width, h: img.height };
 }
 
 export default function Scanner() {
@@ -64,6 +66,13 @@ export default function Scanner() {
   const out = useRef<string[]>([]);
   const done = useRef(false);
   const opts = useRef(scanOpts()).current;
+  // živé hľadanie okrajov papiera v náhľade fotoaparátu
+  const [live, setLive] = useState<Pt[] | null>(null);
+  const liveRef = useRef<Pt[] | null>(null);
+  const miss = useRef(0);
+  const liveId = useRef(0);
+  const liveWait = useRef<((q: Pt[] | null | undefined) => void) | null>(null);
+  const [camSize, setCamSize] = useState({ w: 0, h: 0 });
 
   useEffect(() => {
     editorHtml('scan')
@@ -84,7 +93,64 @@ export default function Scanner() {
 
   const send = (m: any) => web.current?.injectJavaScript(`window.__skenko && window.__skenko(${JSON.stringify(m)}); true;`);
 
-  function addPages(p: { id: string; src: string }[]) {
+  useEffect(() => {
+    if (mode !== 'camera' || !ready || !perm?.granted) {
+      liveRef.current = null;
+      setLive(null);
+      return;
+    }
+    let dead = false;
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    (async () => {
+      await sleep(400);
+      while (!dead) {
+        const t0 = Date.now();
+        try {
+          const tag = cam.current ? findNodeHandle(cam.current as any) : null;
+          if (tag && webReady.current) {
+            const f = await previewFrame(tag, 260);
+            if (f && !dead) {
+              const id = ++liveId.current;
+              const q = await new Promise<Pt[] | null | undefined>((res) => {
+                liveWait.current = res;
+                send({ type: 'live', id, src: `data:image/jpeg;base64,${f.b64}` });
+                setTimeout(() => res(undefined), 1500);
+              });
+              liveWait.current = null;
+              if (!dead && q !== undefined) {
+                if (q && q.length === 4) {
+                  miss.current = 0;
+                  const prev = liveRef.current;
+                  // plynulý pohyb rámu
+                  const next = prev ? q.map((p, i) => ({ x: prev[i].x * 0.4 + p.x * 0.6, y: prev[i].y * 0.4 + p.y * 0.6 })) : q;
+                  liveRef.current = next;
+                  setLive(next);
+                } else if (++miss.current >= 3) {
+                  liveRef.current = null;
+                  setLive(null);
+                }
+              }
+            }
+          }
+        } catch {}
+        await sleep(Math.max(60, 220 - (Date.now() - t0)));
+      }
+    })();
+    return () => {
+      dead = true;
+    };
+  }, [mode, ready, perm?.granted]);
+
+  /** Okraje zo živého náhľadu prepočítané na súradnice fotky (náhľad je orezaný na výšku obrazovky). */
+  function hintFor(pw: number, ph: number): Pt[] | undefined {
+    const q = liveRef.current;
+    if (!q || !camSize.w || !camSize.h || !pw || !ph) return undefined;
+    const av = camSize.w / camSize.h;
+    const ap = pw / ph;
+    return q.map((p) => (ap > av ? { x: 0.5 + (p.x - 0.5) * (av / ap), y: p.y } : { x: p.x, y: 0.5 + (p.y - 0.5) * (ap / av) }));
+  }
+
+  function addPages(p: { id: string; src: string; hint?: Pt[] }[]) {
     if (webReady.current) send({ type: 'add', lang: LANG, opts, pages: p });
     else queue.current.push(...p);
   }
@@ -127,6 +193,7 @@ export default function Scanner() {
     try {
       const pic = await cam.current.takePictureAsync({ quality: 0.92, shutterSound: false });
       if (!pic?.uri) throw new Error('Fotka sa nepodarila');
+      const hint = hintFor(pic.width, pic.height);
       const p = await prep(pic.uri);
       try {
         new File(pic.uri).delete();
@@ -134,7 +201,7 @@ export default function Scanner() {
       setLastThumb(p.uri);
       const n = count + 1;
       setCount(n);
-      addPages([{ id: String(Date.now()), src: p.src }]);
+      addPages([{ id: String(Date.now()), src: p.src, hint }]);
       if (opts.max && n >= opts.max) setMode('review');
     } catch (e: any) {
       Alert.alert('Fotoaparát', String(e?.message ?? e));
@@ -171,6 +238,10 @@ export default function Scanner() {
     } catch {
       return;
     }
+    if (m.type === 'live') {
+      if (m.id === liveId.current) liveWait.current?.(m.quad ?? null);
+      return;
+    }
     if (m.type === 'ready') {
       webReady.current = true;
       if (queue.current.length) send({ type: 'add', lang: LANG, opts, pages: queue.current.splice(0) });
@@ -205,7 +276,7 @@ export default function Scanner() {
     <View style={{ flex: 1, backgroundColor: DARK }}>
       {/* fotoaparát */}
       {mode === 'camera' && (
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1 }} onLayout={(e) => setCamSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
           {camOk ? (
             <CameraView ref={cam} style={StyleSheet.absoluteFill} facing="back" enableTorch={torch} autofocus="on" onCameraReady={() => setReady(true)} animateShutter={false} />
           ) : (
@@ -218,7 +289,15 @@ export default function Scanner() {
             </View>
           )}
           {/* rám – značka SKENKO */}
-          {camOk && (
+          {camOk && live && camSize.w > 0 && (
+            <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width={camSize.w} height={camSize.h}>
+              <Polygon points={live.map((p) => `${p.x * camSize.w},${p.y * camSize.h}`).join(' ')} fill={Y} fillOpacity={0.16} stroke={Y} strokeWidth={3.5} strokeLinejoin="round" />
+              {live.map((p, i) => (
+                <Circle key={i} cx={p.x * camSize.w} cy={p.y * camSize.h} r={7} fill={Y} stroke="#111" strokeWidth={1.5} />
+              ))}
+            </Svg>
+          )}
+          {camOk && !live && (
             <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
               <Svg width={fw} height={fh}>
                 <Path d={corners(fw, fh)} stroke={Y} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
@@ -233,7 +312,7 @@ export default function Scanner() {
             </Pressable>
             <View style={st.pill}>
               <T style={{ color: '#fff', fontFamily: F.b, fontSize: 13.5 }}>
-                {opts.steps?.[count] ?? (count ? (opts.omr ? `Hárok ${count + 1}` : `Strana ${count + 1}`) : opts.title ?? 'Namier na papier')}
+                {live ? 'Papier nájdený – odfoť' : opts.steps?.[count] ?? (count ? (opts.omr ? `Hárok ${count + 1}` : `Strana ${count + 1}`) : opts.title ?? 'Namier na papier')}
               </T>
             </View>
             <Pressable style={st.round} onPress={() => setTorch((t) => !t)} hitSlop={8}>

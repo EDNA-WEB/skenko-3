@@ -148,11 +148,33 @@ class SkenkoNativeModule : Module() {
     return mapOf("uri" to Uri.fromFile(f).toString(), "width" to pw, "height" to ph, "faces" to faces.size, "tilt" to tilt.toDouble())
   }
 
+  private fun findPreviewView(v: android.view.View): android.view.View? {
+    if (v.javaClass.name.endsWith("PreviewView")) return v
+    if (v is android.view.ViewGroup) for (i in 0 until v.childCount) findPreviewView(v.getChildAt(i))?.let { return it }
+    return null
+  }
+
   override fun definition() = ModuleDefinition {
     Name("SkenkoNative")
 
     // ---- prezentácia na druhej obrazovke ----
     Events("onExternalDisplay", "onDictation")
+
+    // ---- živý náhľad fotoaparátu (hľadanie okrajov papiera) ----
+    AsyncFunction("previewFrame") { tag: Int, maxSide: Int ->
+      val root = appContext.findView<android.view.View>(tag) ?: return@AsyncFunction null
+      val pv = findPreviewView(root) ?: return@AsyncFunction null
+      val bmp = try { pv.javaClass.getMethod("getBitmap").invoke(pv) as? Bitmap } catch (_: Exception) { null } ?: return@AsyncFunction null
+      val k = minOf(1f, maxSide.toFloat() / maxOf(bmp.width, bmp.height))
+      val sw = maxOf(8, (bmp.width * k).toInt())
+      val sh = maxOf(8, (bmp.height * k).toInt())
+      val small = Bitmap.createScaledBitmap(bmp, sw, sh, true)
+      if (small !== bmp) bmp.recycle()
+      val out = java.io.ByteArrayOutputStream()
+      small.compress(Bitmap.CompressFormat.JPEG, 70, out)
+      small.recycle()
+      mapOf("b64" to android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP), "w" to sw, "h" to sh)
+    }.runOnQueue(Queues.MAIN)
 
     // ---- úprava nahrávok ----
     AsyncFunction("audioAnalyze") { src: String, windowMs: Int -> AudioEdit.analyze(src, windowMs) }

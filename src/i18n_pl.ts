@@ -612,6 +612,7 @@ export const PL: Record<string, string> = {
   "Tvoje súbory sú v poriadku. Chybu som si zapísal – ak ju pošleš autorovi, rýchlejšie ju opraví.": "Twoje pliki są w porządku. Błąd został zapisany – jeśli wyślesz go autorowi, szybciej go naprawi.",
   "Späť na začiatok": "Wróć na początek",
   "Poslať popis chyby": "Wyślij opis błędu",
+  "Papier nájdený – odfoť": "Znaleziono kartkę – zrób zdjęcie",
   "Upraviť nahrávku": "Edytuj nagranie",
   "Orezať": "Przytnij",
   "Vystrihnúť": "Wytnij",

@@ -638,6 +638,7 @@ const EN: Record<string, string> = {
   'Tvoje súbory sú v poriadku. Chybu som si zapísal – ak ju pošleš autorovi, rýchlejšie ju opraví.': 'Your files are fine. The error was recorded – sending it to the author helps fix it faster.',
   'Späť na začiatok': 'Back to start',
   'Poslať popis chyby': 'Send error report',
+  "Papier nájdený – odfoť": "Paper found – take the photo",
   "Upraviť nahrávku": "Edit recording",
   "Orezať": "Trim",
   "Vystrihnúť": "Cut",
