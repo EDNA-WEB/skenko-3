@@ -136,7 +136,7 @@ export default function Home() {
               ['sheets', 'Tabuľka', () => nav.module('sheets')],
               ['slides', 'Prezentácia', () => nav.module('slides')],
               ['pdf', 'PDF', () => nav.module('pdf')],
-              ['notes', 'Poznámka', () => newNote()],
+              ['notes', 'Poznámky', () => nav.module('notes')],
               ['cal', 'Kalendár', () => nav.module('cal')],
             ] as [BrandKey, string, () => void][]
           ).map(([k, l, on]) => (

@@ -53,7 +53,7 @@ export function preloadEditors() {
  * a doplní funkcie, ktoré staršie WebView nepoznajú.
  */
 export const EDITOR_GUARD = `(function(){
-var post=function(m){try{window.ReactNativeWebView.postMessage(JSON.stringify(m))}catch(e){}};
+var post=function(m){try{m.ua=String(navigator.userAgent).replace(/^.*?(Android [^;)]*).*?(Chrome\/[0-9.]+).*$/,'$1 $2');window.ReactNativeWebView.postMessage(JSON.stringify(m))}catch(e){}};
 window.addEventListener('error',function(e){post({type:'jsError',msg:String(e.message||e),src:(e.filename||'')+':'+(e.lineno||0),stack:e.error&&e.error.stack?String(e.error.stack).slice(0,1500):''})});
 window.addEventListener('unhandledrejection',function(e){var r=e.reason;post({type:'jsError',msg:'Promise: '+String(r&&r.message||r),stack:r&&r.stack?String(r.stack).slice(0,1500):''})});
 var d=function(o,k,v){if(o&&!o[k])try{Object.defineProperty(o,k,{value:v,writable:true,configurable:true})}catch(e){}};

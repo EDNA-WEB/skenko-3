@@ -6,6 +6,7 @@ fs.mkdirSync('assets/editors', { recursive: true });
 for (const name of ['text', 'sheets', 'slides', 'pdf', 'scan']) {
   const dir = `editors/${name}`;
   if (!fs.existsSync(dir)) continue;
+  if (name === 'pdf') execSync('node build-worker.mjs', { cwd: dir, stdio: 'inherit' });
   execSync('npx vite build', { cwd: dir, stdio: 'inherit' });
   const html = fs.readFileSync(`${dir}/dist/index.html`, 'utf8');
   fs.writeFileSync(`assets/editors/${name}.html`, html);

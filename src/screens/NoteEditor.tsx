@@ -737,6 +737,17 @@ export default function NoteEditor({ id, start }: { id: string; start?: 'rec' | 
           <Pressable hitSlop={8} onPress={() => setMenu(true)}>
             <MoreVertical size={21} color={C.ink} strokeWidth={2} />
           </Pressable>
+          <Pressable
+            onPress={() => {
+              Keyboard.dismiss();
+              flushNotes();
+              nav.back();
+            }}
+            style={({ pressed }) => [st.saveBtn, pressed && { opacity: 0.8 }]}
+          >
+            <Check size={17} color="#fff" strokeWidth={3} />
+            <T style={st.saveT}>Uložiť</T>
+          </Pressable>
         </View>
       </View>
 
@@ -904,6 +915,8 @@ export default function NoteEditor({ id, start }: { id: string; start?: 'rec' | 
 }
 
 const st = StyleSheet.create({
+  saveBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: M.color, borderRadius: 18, paddingHorizontal: 14, height: 36 },
+  saveT: { color: '#fff', fontFamily: F.b, fontSize: 14.5 },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 56 },
   date: { fontSize: 12.5, color: C.mute, fontFamily: F.sb, textAlign: 'center', marginTop: 4 },
   title: { fontFamily: F.bl, fontSize: 27, letterSpacing: -0.6, marginTop: 10, color: C.ink, padding: 0 },

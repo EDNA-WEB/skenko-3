@@ -33,7 +33,7 @@ export function useEditorGuard(kind: string, accent: string) {
     }
     if (m?.type === 'jsError') {
       lastErr.current = String(m.msg ?? '').slice(0, 300);
-      logError({ message: `[${kind}] ${m.msg}`, stack: `${m.src ?? ''}\n${m.stack ?? ''}` }, { where: `editor-${kind}` });
+      logError({ message: `[${kind}] ${m.msg}`, stack: `WebView: ${m.ua ?? '?'}\n${m.src ?? ''}\n${m.stack ?? ''}` }, { where: `editor-${kind}` });
       return true;
     }
     return false;

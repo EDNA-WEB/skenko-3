@@ -2,7 +2,7 @@ import { toolIcon } from '../../shared/toolIcons';
 import { setLang, tr } from '../../shared/i18n';
 import './style.css';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
-import workerSrc from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?raw';
+import workerSrc from './pdfWorker.gen.js?raw';
 import { BlendMode, LineCapStyle, PDFCheckBox, PDFDocument, PDFDropdown, PDFFont, PDFRadioGroup, PDFHexString, PDFName, PDFTextField, StandardFonts, degrees, rgb } from '@cantoo/pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { I } from './icons';
@@ -10,8 +10,7 @@ import { I } from './icons';
 // ---------- pdf.js worker (vložený do jedného súboru) ----------
 // Klasický worker (nie „module“) – funguje aj v starších / prísnejších WebView. Keby worker
 // neodpovedal, PDF sa otvorí bez neho priamo na stránke (pomalšie, ale vždy).
-const exp = /export\s*\{\s*([\w$]+)\s+as\s+WorkerMessageHandler\s*\}\s*;?\s*$/.exec(workerSrc);
-const WORKER_CLASSIC = exp ? workerSrc.slice(0, exp.index) + `;self.pdfjsWorker={WorkerMessageHandler:${exp[1]}};` : workerSrc;
+const WORKER_CLASSIC = workerSrc; // vygenerované: node build-worker.mjs
 const workerUrl = URL.createObjectURL(new Blob([WORKER_CLASSIC], { type: 'text/javascript' }));
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 let useWorker = true;
@@ -26,13 +25,16 @@ function freshPort() {
 }
 let mainThreadReady: Promise<void> | null = null;
 function mainThreadWorker() {
+  // bez blob: adresy (niektoré WebView ju pri stránke zo súboru zablokujú) – kód sa spustí priamo
   if (!mainThreadReady)
     mainThreadReady = new Promise<void>((res, rej) => {
-      const sc = document.createElement('script');
-      sc.src = workerUrl;
-      sc.onload = () => ((window as any).pdfjsWorker ? res() : rej(new Error('pdf worker')));
-      sc.onerror = () => rej(new Error('pdf worker script'));
-      document.head.appendChild(sc);
+      try {
+        const w = new Function(WORKER_CLASSIC + '\n;return pdfjsWorker;')();
+        (window as any).pdfjsWorker = w;
+        w?.WorkerMessageHandler ? res() : rej(new Error('pdf.js sa nepodarilo spustiť'));
+      } catch (e: any) {
+        rej(new Error('pdf.js: ' + String(e?.message ?? e)));
+      }
     });
   return mainThreadReady;
 }
@@ -48,7 +50,7 @@ async function openDoc(data: Uint8Array): Promise<any> {
     if (port) {
       const task = pdfjs.getDocument({ data: data.slice(), isEvalSupported: false, disableFontFace: false, worker: pdfjs.PDFWorker.fromPort({ port }) } as any);
       try {
-        return await withTimeout(task.promise, 8000);
+        return await withTimeout(task.promise, 6000);
       } catch (e: any) {
         if (e?.name !== 'Timeout') throw e;
         useWorker = false;

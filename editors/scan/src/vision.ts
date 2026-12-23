@@ -106,32 +106,101 @@ function largestComponent(mask: Uint8Array, w: number, h: number) {
   return bestPts;
 }
 
-/** Zo bodov oblasti vyberie 4 rohy (extrémy x+y a x−y) a skontroluje, či dávajú zmysel. */
-function quadFrom(pts: number[], w: number, h: number): Quad | null {
-  if (pts.length < w * h * 0.12) return null;
-  let tl = { s: Infinity, p: 0 },
-    br = { s: -Infinity, p: 0 },
-    tr = { s: -Infinity, p: 0 },
-    bl = { s: Infinity, p: 0 };
+/** Obrys oblasti: pre každý riadok krajný ľavý a pravý bod → konvexný obal. */
+function hullOf(pts: number[], w: number) {
+  const minX = new Map<number, number>(),
+    maxX = new Map<number, number>();
   for (const p of pts) {
     const x = p % w,
       y = (p / w) | 0;
-    const s = x + y,
-      d = x - y;
-    if (s < tl.s) tl = { s, p };
-    if (s > br.s) br = { s, p };
-    if (d > tr.s) tr = { s: d, p };
-    if (d < bl.s) bl = { s: d, p };
+    if (!(minX.get(y)! <= x)) minX.set(y, x);
+    if (!(maxX.get(y)! >= x)) maxX.set(y, x);
   }
-  const P = (p: number): Pt => ({ x: (p % w) / (w - 1), y: ((p / w) | 0) / (h - 1) });
-  const raw: Quad = [P(tl.p), P(tr.p), P(br.p), P(bl.p)];
-  const cx = (raw[0].x + raw[1].x + raw[2].x + raw[3].x) / 4,
-    cy = (raw[0].y + raw[1].y + raw[2].y + raw[3].y) / 4;
+  const P: [number, number][] = [];
+  minX.forEach((x, y) => P.push([x, y]));
+  maxX.forEach((x, y) => P.push([x, y]));
+  P.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cr = (o: number[], a: number[], b: number[]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo: [number, number][] = [],
+    up: [number, number][] = [];
+  for (const p of P) {
+    while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop();
+    lo.push(p);
+  }
+  for (let i = P.length - 1; i >= 0; i--) {
+    const p = P[i];
+    while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop();
+    up.push(p);
+  }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+function area4(a: number[], b: number[], c: number[], d: number[]) {
+  return Math.abs((a[0] * b[1] - b[0] * a[1]) + (b[0] * c[1] - c[0] * b[1]) + (c[0] * d[1] - d[0] * c[1]) + (d[0] * a[1] - a[0] * d[1])) / 2;
+}
+
+/** Zo bodov oblasti vyberie 4 rohy (štvoruholník s najväčšou plochou v obale) a skontroluje, či dávajú zmysel. */
+function quadFrom(pts: number[], w: number, h: number): { q: Quad; score: number } | null {
+  if (pts.length < w * h * 0.1) return null;
+  const hull = hullOf(pts, w);
+  const n = hull.length;
+  if (n < 4) return null;
+  // štart: extrémy x+y a x−y, potom vylepšovanie každého rohu
+  let ix = [0, 0, 0, 0];
+  let s0 = Infinity,
+    s1 = -Infinity,
+    s2 = -Infinity,
+    s3 = Infinity;
+  hull.forEach(([x, y], i) => {
+    if (x + y < s0) (s0 = x + y), (ix[0] = i);
+    if (x - y > s1) (s1 = x - y), (ix[1] = i);
+    if (x + y > s2) (s2 = x + y), (ix[2] = i);
+    if (x - y < s3) (s3 = x - y), (ix[3] = i);
+  });
+  for (let pass = 0; pass < 3; pass++)
+    for (let k = 0; k < 4; k++) {
+      const a = hull[ix[(k + 3) % 4]],
+        c = hull[ix[(k + 1) % 4]],
+        d = hull[ix[(k + 2) % 4]];
+      let best = area4(a, hull[ix[k]], c, d),
+        bi = ix[k];
+      for (let i = 0; i < n; i++) {
+        const v = area4(a, hull[i], c, d);
+        if (v > best + 1e-6) (best = v), (bi = i);
+      }
+      ix[k] = bi;
+    }
+  if (new Set(ix).size < 4) return null;
+  // poradie: ľavý horný, pravý horný, pravý dolný, ľavý dolný
+  const pts4 = ix.map((i) => hull[i]);
+  const cx0 = pts4.reduce((s, p) => s + p[0], 0) / 4,
+    cy0 = pts4.reduce((s, p) => s + p[1], 0) / 4;
+  pts4.sort((a, b) => Math.atan2(a[1] - cy0, a[0] - cx0) - Math.atan2(b[1] - cy0, b[0] - cx0));
+  let start = 0,
+    bs = Infinity;
+  pts4.forEach((p, i) => {
+    if (p[0] + p[1] < bs) (bs = p[0] + p[1]), (start = i);
+  });
+  const ord = [0, 1, 2, 3].map((k) => pts4[(start + k) % 4]);
+  const qa = area4(ord[0], ord[1], ord[2], ord[3]);
+  const fill = pts.length / Math.max(1, qa);
+  const raw = ord.map(([x, y]) => ({ x: x / (w - 1), y: y / (h - 1) })) as Quad;
+  const cx = raw.reduce((s, p) => s + p.x, 0) / 4,
+    cy = raw.reduce((s, p) => s + p.y, 0) / 4;
   // jemne dovnútra – aby na okraji neostal pásik stola
-  const q = raw.map((p) => ({ x: p.x + (cx - p.x) * 0.012, y: p.y + (cy - p.y) * 0.012 })) as Quad;
+  const q = raw.map((p) => ({ x: p.x + (cx - p.x) * 0.008, y: p.y + (cy - p.y) * 0.008 })) as Quad;
   const area = polyArea(q);
-  if (area < 0.12 || area > 0.985) return null;
-  return q;
+  if (area < 0.1 || area > 0.985 || fill < 0.82) return null;
+  // uhly – papier nemá byť „motýlik“ ani extrémne skosený
+  for (let k = 0; k < 4; k++) {
+    const p = ord[k],
+      a = ord[(k + 3) % 4],
+      b = ord[(k + 1) % 4];
+    const v1 = [a[0] - p[0], a[1] - p[1]],
+      v2 = [b[0] - p[0], b[1] - p[1]];
+    const cos = (v1[0] * v2[0] + v1[1] * v2[1]) / (Math.hypot(v1[0], v1[1]) * Math.hypot(v2[0], v2[1]) || 1);
+    if (Math.abs(cos) > 0.72) return null;
+  }
+  return { q, score: Math.min(1, fill) * Math.sqrt(area) };
 }
 
 export function polyArea(q: Quad) {
@@ -161,45 +230,90 @@ export function detect(img: HTMLImageElement): { quad: Quad; found: boolean } {
       if (m > mmax) mmax = m;
     }
   const et = otsu(mag.map((v) => (v / mmax) * 255)) * (mmax / 255);
-  const edge = new Uint8Array(w * h);
-  for (let i = 0; i < edge.length; i++) edge[i] = mag[i] > Math.max(et, mmax * 0.12) ? 1 : 0;
-  // zhrubnutie hrán, aby boli súvislé
-  const thick = new Uint8Array(w * h);
-  for (let y = 1; y < h - 1; y++)
-    for (let x = 1; x < w - 1; x++) {
-      const i = y * w + x;
-      if (edge[i] || edge[i - 1] || edge[i + 1] || edge[i - w] || edge[i + w]) thick[i] = 1;
-    }
-  // zaplav pozadie od okrajov fotky – čo sa nezaplaví, je vnútri uzavretého okraja (papier)
-  const outside = new Uint8Array(w * h);
-  const st: number[] = [];
-  const push = (i: number) => {
-    if (!outside[i] && !thick[i]) {
-      outside[i] = 1;
-      st.push(i);
-    }
+  // kandidáti: hrany sú najpresnejšie (pri slabšom zhrubnutí), jas a farba len ako záloha
+  const cands: { q: Quad; score: number; rank: number }[] = [];
+  let rank = 0;
+  const tryMask = (m: Uint8Array) => {
+    const r = quadFrom(largestComponent(m, w, h), w, h);
+    if (r) cands.push({ ...r, rank });
   };
-  for (let x = 0; x < w; x++) push(x), push((h - 1) * w + x);
-  for (let y = 0; y < h; y++) push(y * w), push(y * w + w - 1);
-  while (st.length) {
-    const p = st.pop()!;
-    const x = p % w,
-      y = (p / w) | 0;
-    if (x > 0) push(p - 1);
-    if (x < w - 1) push(p + 1);
-    if (y > 0) push(p - w);
-    if (y < h - 1) push(p + w);
+  // 1) hrany (Sobel) pri viacerých citlivostiach – papier na podobne svetlom stole, rozmazaná fotka
+  for (const th of [Math.max(et, mmax * 0.12), mmax * 0.07, mmax * 0.2, mmax * 0.04])
+    for (const dil of [1, 2]) {
+      rank = dil === 1 ? 0 : 1;
+      const edge = new Uint8Array(w * h);
+      for (let i = 0; i < edge.length; i++) edge[i] = mag[i] > th ? 1 : 0;
+      let thick = edge;
+      for (let k = 0; k < dil; k++) {
+        const t2 = new Uint8Array(w * h);
+        for (let y = 1; y < h - 1; y++)
+          for (let x = 1; x < w - 1; x++) {
+            const i = y * w + x;
+            if (thick[i] || thick[i - 1] || thick[i + 1] || thick[i - w] || thick[i + w]) t2[i] = 1;
+          }
+        thick = t2;
+      }
+      // zaplav pozadie od okrajov fotky – čo sa nezaplaví, je vnútri uzavretého okraja (papier)
+      const outside = new Uint8Array(w * h);
+      const st: number[] = [];
+      const push = (i: number) => {
+        if (!outside[i] && !thick[i]) {
+          outside[i] = 1;
+          st.push(i);
+        }
+      };
+      for (let x = 0; x < w; x++) push(x), push((h - 1) * w + x);
+      for (let y = 0; y < h; y++) push(y * w), push(y * w + w - 1);
+      while (st.length) {
+        const p = st.pop()!;
+        const x = p % w,
+          y = (p / w) | 0;
+        if (x > 0) push(p - 1);
+        if (x < w - 1) push(p + 1);
+        if (y > 0) push(p - w);
+        if (y < h - 1) push(p + w);
+      }
+      const inside = new Uint8Array(w * h);
+      for (let i = 0; i < inside.length; i++) inside[i] = outside[i] ? 0 : 1;
+      tryMask(inside);
+    }
+  // 2) jas – biely papier na tmavšom podklade (aj keď papier presahuje okraj fotky)
+  rank = 2;
+  const g2 = blur(gray, w, h, 5);
+  for (const src of [g, g2]) {
+    const th = otsu(src);
+    for (const off of [0, -12, 12]) {
+      const bright = new Uint8Array(w * h);
+      for (let i = 0; i < bright.length; i++) bright[i] = src[i] > th + off ? 1 : 0;
+      tryMask(bright);
+    }
   }
-  const inside = new Uint8Array(w * h);
-  for (let i = 0; i < inside.length; i++) inside[i] = outside[i] ? 0 : 1;
-  let q = quadFrom(largestComponent(inside, w, h), w, h);
-  // 2) jas – biely papier na tmavšom podklade
-  if (!q) {
-    const th = otsu(g);
-    const bright = new Uint8Array(w * h);
-    for (let i = 0; i < bright.length; i++) bright[i] = g[i] > th ? 1 : 0;
-    q = quadFrom(largestComponent(bright, w, h), w, h);
+  rank = 3;
+  // 3) farba podobná stredu fotky (papier je zvyčajne v strede záberu)
+  {
+    const cxp = (w / 2) | 0,
+      cyp = (h / 2) | 0;
+    let ref = 0,
+      cnt = 0;
+    for (let y = cyp - 8; y <= cyp + 8; y++) for (let x = cxp - 8; x <= cxp + 8; x++) (ref += g2[y * w + x]), cnt++;
+    ref /= cnt;
+    for (const tol of [25, 40]) {
+      const m = new Uint8Array(w * h);
+      for (let i = 0; i < m.length; i++) m[i] = Math.abs(g2[i] - ref) < tol ? 1 : 0;
+      tryMask(m);
+    }
   }
+  const top = Math.min(...cands.map((c) => c.rank));
+  const pool = cands.filter((c) => c.rank === top);
+  const bestEdge = Math.max(0, ...cands.filter((c) => c.rank <= 1).map((c) => c.score));
+  // rozumný kandidát z hrán (d1), inak d2, inak jas/farba
+  const ok1 = cands.filter((c) => c.rank === 0 && c.score >= bestEdge - 0.03);
+  const ok2 = cands.filter((c) => c.rank === 1 && c.score >= bestEdge - 0.03);
+  const pick = ok1.length ? ok1 : ok2.length ? ok2 : pool;
+  pick.sort((a, b) => b.score - a.score);
+  cands.length = 0;
+  cands.push(...pick);
+  const q = cands[0]?.q;
   if (q) return { quad: q, found: true };
   return {
     quad: [
