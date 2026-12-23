@@ -6,7 +6,8 @@ const WebView: any = RNWebView;
 import * as Print from 'expo-print';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { editorHtml } from '../editorHtml';
+import { EDITOR_GUARD, editorUri } from '../editorHtml';
+import { useEditorGuard } from '../components/EditorGuard';
 import { ensureDocFonts } from '../docfonts';
 import { getDoc, patchDoc, pdfFile } from '../store';
 import { replacePdf, unlockDoc } from '../pdf';
@@ -20,12 +21,13 @@ export default function PdfEditor({ id, tool }: { id: string; tool?: string }) {
   const [html, setHtml] = useState<string | null>(null);
   const [rename, setRename] = useState<string | null>(null);
   const leaving = useRef(false);
+  const guard = useEditorGuard('pdf', '#E5383B');
 
   useEffect(() => {
     ensureDocFonts()
       .then(setBase)
       .catch(() => setBase(''));
-    editorHtml('pdf')
+    editorUri('pdf')
       .then(setHtml)
       .catch((e) => Alert.alert('PDF editor sa nepodarilo otvoriť', String(e?.message ?? e)));
   }, []);
@@ -49,6 +51,7 @@ export default function PdfEditor({ id, tool }: { id: string; tool?: string }) {
     } catch {
       return;
     }
+    if (guard.handle(m)) return;
     const d = getDoc(id);
     switch (m.type) {
       case 'ready':
@@ -123,9 +126,11 @@ export default function PdfEditor({ id, tool }: { id: string; tool?: string }) {
   return (
     <View style={{ flex: 1, backgroundColor: '#EEF0F3' }}>
       <WebView
+        key={guard.key}
         ref={web}
         originWhitelist={['*']}
-        source={{ html, baseUrl: base || undefined }}
+        source={{ uri: html }}
+        injectedJavaScriptBeforeContentLoaded={`window.__FONT_BASE=${JSON.stringify(base || './')};${EDITOR_GUARD}`}
         onMessage={onMessage}
         allowFileAccess
         allowFileAccessFromFileURLs
@@ -139,6 +144,7 @@ export default function PdfEditor({ id, tool }: { id: string; tool?: string }) {
         textZoom={100}
         style={{ flex: 1, backgroundColor: '#EEF0F3' }}
       />
+      {guard.overlay}
       <PromptModal
         visible={rename !== null}
         title="Názov PDF"

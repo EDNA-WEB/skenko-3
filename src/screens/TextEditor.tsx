@@ -11,7 +11,8 @@ import { File, Paths } from 'expo-file-system';
 import { PDFDocument, degrees, rgb } from '@cantoo/pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { Asset } from 'expo-asset';
-import { editorHtml } from '../editorHtml';
+import { EDITOR_GUARD, editorUri } from '../editorHtml';
+import { useEditorGuard } from '../components/EditorGuard';
 import { ensureDocFonts, embeddedFontCss } from '../docfonts';
 import { deleteOffice, getOfficeFile, readContent, renameOffice, writeContent } from '../files';
 import { getDocs } from '../store';
@@ -26,13 +27,14 @@ export default function TextEditor({ id, kind = 'text', then }: { id: string; ki
   const web = useRef<any>(null);
   const [base, setBase] = useState<string | null>(null);
   const [html, setHtml] = useState<string | null>(null);
+  const guard = useEditorGuard(kind, kind === 'sheets' ? '#1D8A4C' : kind === 'slides' ? '#EE7A1B' : '#2F6FE4');
   const [scanPick, setScanPick] = useState<SheetItem[] | null>(null);
 
   useEffect(() => {
     ensureDocFonts()
       .then(setBase)
       .catch(() => setBase(''));
-    editorHtml(kind)
+    editorUri(kind)
       .then(setHtml)
       .catch((e) => Alert.alert('Editor sa nepodarilo otvoriť', String(e?.message ?? e)));
   }, [kind]);
@@ -64,6 +66,7 @@ export default function TextEditor({ id, kind = 'text', then }: { id: string; ki
     } catch {
       return;
     }
+    if (guard.handle(m)) return;
     const f = getOfficeFile(id);
     switch (m.type) {
       case 'ready': {
@@ -230,10 +233,11 @@ export default function TextEditor({ id, kind = 'text', then }: { id: string; ki
   return (
     <View style={{ flex: 1, backgroundColor: '#EEF0F3' }}>
       <WebView
+        key={guard.key}
         ref={web}
         originWhitelist={['*']}
-        source={{ html, baseUrl: base || undefined }}
-        injectedJavaScriptBeforeContentLoaded={`window.__FONT_BASE=${JSON.stringify(base || './')};true;`}
+        source={{ uri: html }}
+        injectedJavaScriptBeforeContentLoaded={`window.__FONT_BASE=${JSON.stringify(base || './')};${EDITOR_GUARD}`}
         onMessage={onMessage}
         allowFileAccess
         allowFileAccessFromFileURLs
@@ -247,6 +251,7 @@ export default function TextEditor({ id, kind = 'text', then }: { id: string; ki
         textZoom={100}
         style={{ flex: 1, backgroundColor: '#EEF0F3' }}
       />
+      {guard.overlay}
       <ActionSheet visible={!!scanPick} onClose={() => setScanPick(null)} title="Vložiť text zo skenu" items={scanPick ?? []} />
     </View>
   );
