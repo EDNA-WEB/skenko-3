@@ -12,8 +12,8 @@
 URL: https://edna-web.github.io/skenko-3/
 
 ## Krátky popis (max 80 znakov)
-SK: Skener, Word, Excel, PowerPoint, PDF a poznámky. Bez registrácie a reklám.
-EN: Scanner, docs, sheets, slides, PDF and notes. No sign-up, no ads.
+SK: Skener, dokumenty, tabuľky, prezentácie, PDF, poznámky a kalendár. Bez reklám.
+EN: Scanner, docs, sheets, slides, PDF, notes and calendar. No sign-up, no ads.
 
 ## Úplný popis (SK)
 SKENKO 3 je kompletná kancelária v telefóne – bez registrácie, bez reklám a bez posielania tvojich súborov na internet.
@@ -23,12 +23,13 @@ SKENKO 3 je kompletná kancelária v telefóne – bez registrácie, bez reklám
 📊 SKENKO Sheets – tabuľky so vzorcami, grafmi a formátovaním, otváraj a ukladaj .xlsx a .csv.
 🎞 SKENKO Slides – prezentácie s motívmi, prechodmi a animáciami, .pptx, prezentovanie na televízor s poznámkami v mobile.
 📕 SKENKO PDF – čítaj, podpisuj, zvýrazňuj, vypĺňaj formuláre, spájaj a uprav PDF.
-🗒 SKENKO Notes – rýchle poznámky, zoznamy úloh, fotky, diktafón a diktovanie.
+🗒 SKENKO Notes – rýchle poznámky, zoznamy úloh, fotky, diktafón so strihaním nahrávok a diktovanie.
+📅 SKENKO Kalendár – udalosti, pripomienky, meniny a sviatky, zadávanie hlasom.
 
 ✔ Bez registrácie a bez reklám
 ✔ Všetko ostáva iba v tvojom telefóne
 ✔ Záloha a obnova do jedného súboru
-✔ Slovenčina aj angličtina
+✔ Slovenčina, čeština, poľština a angličtina
 
 Developed by Matúš Bereš
 
@@ -40,12 +41,13 @@ SKENKO 3 is a complete office in your phone – no sign-up, no ads, and your fil
 📊 SKENKO Sheets – spreadsheets with formulas, charts and formatting, .xlsx and .csv.
 🎞 SKENKO Slides – presentations with themes, transitions and animations, .pptx, present on a TV with notes on your phone.
 📕 SKENKO PDF – read, sign, highlight, fill forms, merge and edit PDFs.
-🗒 SKENKO Notes – quick notes, checklists, photos, voice recorder and dictation.
+🗒 SKENKO Notes – quick notes, checklists, photos, voice recorder with audio editing, and dictation.
+📅 SKENKO Calendar – events, reminders, name days and holidays, add events by voice.
 
 ✔ No sign-up, no ads
 ✔ Everything stays on your phone
 ✔ One-file backup and restore
-✔ Slovak and English
+✔ Slovak, Czech, Polish and English
 
 Developed by Matúš Bereš
 
