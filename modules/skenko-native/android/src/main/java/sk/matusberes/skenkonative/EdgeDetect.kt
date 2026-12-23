@@ -14,9 +14,10 @@ import kotlin.math.sqrt
  * Výsledok: 8 čísel (x,y rohov ľavý horný, pravý horný, pravý dolný, ľavý dolný; 0..1) alebo null.
  */
 object EdgeDetect {
+  @JvmField var refineOn = true
   private class Cand(val q: DoubleArray, val score: Double, val rank: Int)
 
-  fun detect(src: Bitmap, maxSide: Int = 220): DoubleArray? {
+  fun detect(src: Bitmap, maxSide: Int = 220, prev: DoubleArray? = null): DoubleArray? {
     val k = min(1.0, maxSide.toDouble() / max(src.width, src.height))
     val w = max(8, (src.width * k).toInt())
     val h = max(8, (src.height * k).toInt())
@@ -29,7 +30,7 @@ object EdgeDetect {
       val c = px[i]
       gray[i] = 0.299f * ((c shr 16) and 255) + 0.587f * ((c shr 8) and 255) + 0.114f * (c and 255)
     }
-    detectLines(gray, w, h)?.let { return it }
+    detectLines(gray, w, h, prev)?.let { return it }
     val g = blur(gray, w, h, 2)
 
     // Sobel
@@ -245,7 +246,7 @@ object EdgeDetect {
   // ---------- priamky: Canny → Hough → najlepší štvoruholník ----------
   private class Ln(val t: Int, val r: Int, val v: Float)
 
-  fun detectLines(gray0: FloatArray, w: Int, h: Int): DoubleArray? {
+  fun detectLines(gray0: FloatArray, w: Int, h: Int, prev: DoubleArray? = null, doRefine: Boolean = true): DoubleArray? {
     val g = blur(blur(gray0, w, h, 1), w, h, 1)
     val n = w * h
     val gx = FloatArray(n); val gy = FloatArray(n); val mag = FloatArray(n)
@@ -266,11 +267,32 @@ object EdgeDetect {
       val o = when (d) { 0 -> 1; 1 -> w + 1; 2 -> w; else -> w - 1 }
       if (m >= mag[i + o] && m >= mag[i - o]) thin[i] = m
     }
+    // ťahy písma: tenký tmavý pás má dve protiľahlé hrany tesne pri sebe – okraj papiera má len jednu.
+    // Odstráni ich ešte pred výberom prahov, inak by silné písmo „prehlušilo“ slabší okraj papiera.
+    val maxStroke = max(4, (min(w, h) * 0.035).toInt())
+    for (y in 1 until h - 1) for (x in 1 until w - 1) {
+      val i = y * w + x
+      val m = thin[i]
+      if (m <= 0f) continue
+      val ux = gx[i] / mag[i]; val uy = gy[i] / mag[i]
+      var stroke = false
+      for (sgn in intArrayOf(1, -1)) {
+        for (d in 2..maxStroke) {
+          val xx = Math.round(x + ux * d * sgn); val yy = Math.round(y + uy * d * sgn)
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h) break
+          val j = yy * w + xx
+          if (mag[j] > m * 0.4f && (gx[j] * gx[i] + gy[j] * gy[i]) < -0.5f * mag[i] * mag[j]) { stroke = true; break }
+        }
+        if (stroke) break
+      }
+      if (stroke) thin[i] = 0f
+    }
     val vals = ArrayList<Float>()
     var i0 = 0
     while (i0 < n) { if (thin[i0] > 0) vals.add(thin[i0]); i0 += 3 }
     if (vals.size < 50) return null
     vals.sort()
+    // prahy: text má veľmi silné hrany – prah nesmie byť tak vysoko, aby vypadol okraj papiera
     val hi = vals[(vals.size * 0.8).toInt()]
     val lo = hi * 0.45f
     val edge = ByteArray(n)
@@ -328,6 +350,39 @@ object EdgeDetect {
       if (isMax) peaks.add(Ln(t, r - diag, v))
     }
     peaks.sortByDescending { it.v }
+    // pás 2–8 % po oboch stranách priamky (riadok textu má papier z oboch strán, okraj papiera nie)
+    val o1 = max(3.0, min(w, h) * 0.02)
+    val o2 = max(8.0, min(w, h) * 0.08)
+    fun bandDiff(cx: Double, cy: Double, nx: Double, ny: Double): Double? {
+      var sa = 0.0; var sb = 0.0; var ca = 0; var cb = 0
+      for (j in 0 until 4) {
+        val d = o1 + (o2 - o1) * j / 3.0
+        val ax = Math.round(cx + nx * d).toInt(); val ay = Math.round(cy + ny * d).toInt()
+        val bx = Math.round(cx - nx * d).toInt(); val by = Math.round(cy - ny * d).toInt()
+        if (ax in 0 until w && ay in 0 until h) { sa += g[ay * w + ax]; ca++ }
+        if (bx in 0 until w && by in 0 until h) { sb += g[by * w + bx]; cb++ }
+      }
+      if (ca < 2 || cb < 2) return null
+      return (sa / ca - sb / cb) / 255.0
+    }
+    // kontrast priamky – len v miestach, kde naozaj leží na hrane
+    fun lineContrast(l: Ln): Double {
+      val c = cs[l.t]; val sN = sn[l.t]
+      val x0 = c * l.r; val y0 = sN * l.r
+      val dx = -sN; val dy = c
+      var sum = 0.0; var cnt = 0
+      val span = hypot(w.toDouble(), h.toDouble())
+      var t = -span
+      while (t <= span) {
+        val x = x0 + dx * t; val y = y0 + dy * t
+        val xi = Math.round(x).toInt(); val yi = Math.round(y).toInt()
+        if (xi in 0 until w && yi in 0 until h && near[yi * w + xi].toInt() == 1) {
+          bandDiff(x, y, c, sN)?.let { sum += abs(it); cnt++ }
+        }
+        t += 2.0
+      }
+      return if (cnt < 5) 0.0 else sum / cnt
+    }
     val lines = ArrayList<Ln>()
     val tolR = min(w, h) * 0.04
     for (p in peaks) {
@@ -337,10 +392,13 @@ object EdgeDetect {
       }
       if (dup) continue
       lines.add(p)
-      if (lines.size >= 22) break
+      if (lines.size >= 60) break
     }
-    val hor = lines.filter { it.t in 45..134 }.take(9)
-    val ver = lines.filter { it.t < 45 || it.t >= 135 }.take(9)
+    val rank = HashMap<Ln, Double>()
+    for (l in lines) rank[l] = l.v * min(1.0, max(0.08, lineContrast(l) / 0.08))
+    val sorted = lines.sortedByDescending { rank[it] }
+    val hor = sorted.filter { it.t in 45..134 }.take(12)
+    val ver = sorted.filter { it.t < 45 || it.t >= 135 }.take(12)
     if (hor.size < 2 || ver.size < 2) return null
     fun inter(a: Ln, b: Ln): DoubleArray? {
       val d = cs[a.t] * sn[b.t] - sn[a.t] * cs[b.t]
@@ -359,6 +417,21 @@ object EdgeDetect {
         if (near[y * w + x].toInt() == 1) hit++
       }
       return if (tot < N * 0.5) 0.0 else hit.toDouble() / tot
+    }
+    // kontrast cez stranu: skutočný okraj papiera má z jednej strany papier a z druhej pozadie
+    fun contrast(p: DoubleArray, q: DoubleArray, cx0: Double, cy0: Double): Double {
+      val L = hypot(q[0] - p[0], q[1] - p[1])
+      if (L < 1) return 0.0
+      var nx = -(q[1] - p[1]) / L; var ny = (q[0] - p[0]) / L
+      // normála smerom dovnútra štvoruholníka → výsledok = vnútro − okolie (so znamienkom)
+      if ((cx0 - p[0]) * nx + (cy0 - p[1]) * ny < 0) { nx = -nx; ny = -ny }
+      var sum = 0.0; var cnt = 0
+      for (k in 2 until 30) {
+        val t = k / 31.0
+        bandDiff(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, nx, ny)?.let { sum += it; cnt++ }
+      }
+      // papier pri okraji fotky: jedna strana mimo záberu → nedá sa posúdiť, nechaj prejsť
+      return if (cnt < 8) Double.NaN else sum / cnt
     }
     fun yOf(l: Ln) = if (abs(sn[l.t]) > 1e-6) (l.r - (w / 2.0) * cs[l.t]) / sn[l.t] else 0.0
     fun xOf(l: Ln) = if (abs(cs[l.t]) > 1e-6) (l.r - (h / 2.0) * sn[l.t]) / cs[l.t] else 0.0
@@ -394,18 +467,105 @@ object EdgeDetect {
         val mn = s.minOrNull()!!
         val mean = s.average()
         if (mn < 0.3 || mean < 0.5) continue
-        val score = mean * sqrt(mn) * (0.55 + 0.45 * sqrt(area))
+        val qcx = (Q[0][0] + Q[1][0] + Q[2][0] + Q[3][0]) / 4; val qcy = (Q[0][1] + Q[1][1] + Q[2][1] + Q[3][1]) / 4
+        val ct = doubleArrayOf(contrast(Q[0], Q[1], qcx, qcy), contrast(Q[1], Q[2], qcx, qcy), contrast(Q[2], Q[3], qcx, qcy), contrast(Q[3], Q[0], qcx, qcy))
+        // papier je oproti okoliu na všetkých stranách svetlejší (alebo na všetkých tmavší) – tieň či riadok textu nie
+        val pos = ct.count { it > 0.02 }; val neg = ct.count { it < -0.02 }
+        if (pos in 1..3 && neg > 0) continue
+        val cw = ct.map { if (it.isNaN()) 1.0 else min(1.0, max(0.1, abs(it) / 0.08)) }
+        val cmin = cw.minOrNull()!!
+        if (cmin < 0.2) continue
+        var score = mean * sqrt(mn) * (0.55 + 0.45 * sqrt(area)) * (cw.average() * sqrt(cmin))
+        // stabilita: prednosť má štvoruholník blízko toho z predošlého snímku
+        if (prev != null && prev.size == 8) {
+          var dmax = 0.0
+          for (k in 0 until 4) dmax = max(dmax, hypot(Q[k][0] / (w - 1) - prev[k * 2], Q[k][1] / (h - 1) - prev[k * 2 + 1]))
+          if (dmax < 0.08) score *= 1.25 - dmax * 3
+        }
         if (score > bestScore) {
           bestScore = score
           val out = DoubleArray(8)
-          for (k in 0 until 4) {
-            out[k * 2] = min(1.0, max(0.0, Q[k][0] / (w - 1)))
-            out[k * 2 + 1] = min(1.0, max(0.0, Q[k][1] / (h - 1)))
-          }
+          for (k in 0 until 4) { out[k * 2] = Q[k][0]; out[k * 2 + 1] = Q[k][1] }
           best = out
         }
       }
     }
-    return best
+    val b = best ?: return null
+    val r = if (refineOn && doRefine) refine(b, mag, w, h, 5) else b
+    val out = DoubleArray(8)
+    for (k in 0 until 4) {
+      out[k * 2] = min(1.0, max(0.0, r[k * 2] / (w - 1)))
+      out[k * 2 + 1] = min(1.0, max(0.0, r[k * 2 + 1] / (h - 1)))
+    }
+    return out
+  }
+
+  /**
+   * Spresnenie: pozdĺž každej strany nájde najsilnejšiu hranu kolmo na stranu (s presnosťou na zlomok pixelu),
+   * preloží ňou priamku a rohy prepočíta ako priesečníky. Rám potom nesedí „zhruba“, ale presne na hrane.
+   */
+  private fun refine(q: DoubleArray, mag: FloatArray, w: Int, h: Int, win: Int): DoubleArray {
+    val lines = Array(4) { DoubleArray(3) } // a, b, c: a*x + b*y = c (a,b jednotkový normálový vektor)
+    for (k in 0 until 4) {
+      val x0 = q[k * 2]; val y0 = q[k * 2 + 1]
+      val x1 = q[((k + 1) % 4) * 2]; val y1 = q[((k + 1) % 4) * 2 + 1]
+      val L = hypot(x1 - x0, y1 - y0)
+      if (L < 10) return q
+      val nx = -(y1 - y0) / L; val ny = (x1 - x0) / L
+      val px = ArrayList<Double>(); val py = ArrayList<Double>(); val pw = ArrayList<Double>()
+      val N = 48
+      for (i in 3 until N - 2) {
+        val t = i.toDouble() / N
+        val cx = x0 + (x1 - x0) * t; val cy = y0 + (y1 - y0) * t
+        var bestM = 0f; var bestD = 0
+        val vals = FloatArray(2 * win + 1)
+        for (d in -win..win) {
+          val xi = Math.round(cx + nx * d).toInt(); val yi = Math.round(cy + ny * d).toInt()
+          val m = if (xi in 1 until w - 1 && yi in 1 until h - 1) mag[yi * w + xi] else 0f
+          vals[d + win] = m
+          if (m > bestM) { bestM = m; bestD = d }
+        }
+        if (bestM <= 0f || bestD == -win || bestD == win) continue
+        // parabola cez 3 body → zlomok pixelu
+        val a = vals[bestD + win - 1]; val b = vals[bestD + win]; val c = vals[bestD + win + 1]
+        val den = a - 2 * b + c
+        val off = if (den != 0f) (0.5f * (a - c) / den).coerceIn(-0.5f, 0.5f) else 0f
+        val dd = bestD + off
+        px.add(cx + nx * dd); py.add(cy + ny * dd); pw.add(bestM.toDouble())
+      }
+      if (px.size < 10) return q
+      // odolné preloženie: 2 kolá, druhé bez vzdialených bodov (napr. prsty, text)
+      var line = fitLine(px, py, pw, null)
+      val keep = BooleanArray(px.size) { abs(line[0] * px[it] + line[1] * py[it] - line[2]) < 1.5 }
+      if (keep.count { it } >= 8) line = fitLine(px, py, pw, keep)
+      lines[k] = line
+    }
+    val out = DoubleArray(8)
+    for (k in 0 until 4) {
+      val l1 = lines[(k + 3) % 4]; val l2 = lines[k]
+      val det = l1[0] * l2[1] - l1[1] * l2[0]
+      if (abs(det) < 1e-9) return q
+      val x = (l1[2] * l2[1] - l1[1] * l2[2]) / det
+      val y = (l1[0] * l2[2] - l1[2] * l2[0]) / det
+      // spresnenie nesmie rohy „uniesť“ ďaleko
+      if (hypot(x - q[k * 2], y - q[k * 2 + 1]) > max(w, h) * 0.05) return q
+      out[k * 2] = x; out[k * 2 + 1] = y
+    }
+    return out
+  }
+
+  private fun fitLine(px: List<Double>, py: List<Double>, pw: List<Double>, keep: BooleanArray?): DoubleArray {
+    var sw = 0.0; var mx = 0.0; var my = 0.0
+    for (i in px.indices) if (keep == null || keep[i]) { sw += pw[i]; mx += pw[i] * px[i]; my += pw[i] * py[i] }
+    mx /= sw; my /= sw
+    var sxx = 0.0; var syy = 0.0; var sxy = 0.0
+    for (i in px.indices) if (keep == null || keep[i]) {
+      val dx = px[i] - mx; val dy = py[i] - my
+      sxx += pw[i] * dx * dx; syy += pw[i] * dy * dy; sxy += pw[i] * dx * dy
+    }
+    // smer = vlastný vektor s najväčšou vlastnou hodnotou; normála je naň kolmá
+    val ang = 0.5 * atan2(2 * sxy, sxx - syy)
+    val nx = -Math.sin(ang); val ny = Math.cos(ang)
+    return doubleArrayOf(nx, ny, nx * mx + ny * my)
   }
 }

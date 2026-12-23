@@ -73,6 +73,33 @@ export default function Scanner() {
   const miss = useRef(0);
   const liveId = useRef(0);
   const fails = useRef(0);
+  const pending = useRef<Pt[] | null>(null);
+  /**
+   * Stabilizácia rámu: drobné trasenie ruky vyhladí, veľký skok prijme až keď ho potvrdia 2 snímky po sebe
+   * (jeden zlý snímok rám nerozhodí). Nový rám sa ukáže až po 2 zhodných snímkoch.
+   */
+  function stabilize(prev: Pt[] | null, q: Pt[]): Pt[] | null {
+    const dist = (a: Pt[], b: Pt[]) => Math.max(...a.map((p, i) => Math.hypot(p.x - b[i].x, p.y - b[i].y)));
+    if (!prev) {
+      const pd = pending.current;
+      pending.current = q;
+      return pd && dist(pd, q) < 0.04 ? q : null;
+    }
+    const d = dist(prev, q);
+    if (d > 0.07) {
+      const pd = pending.current;
+      pending.current = q;
+      if (pd && dist(pd, q) < 0.04) {
+        pending.current = null;
+        return q;
+      }
+      return prev;
+    }
+    pending.current = null;
+    // malý pohyb = trasenie → silné vyhladenie; väčší = skutočný pohyb → rýchle dobehnutie
+    const a = d < 0.012 ? 0.25 : d < 0.035 ? 0.5 : 0.8;
+    return prev.map((p, i) => ({ x: p.x + (q[i].x - p.x) * a, y: p.y + (q[i].y - p.y) * a }));
+  }
   const [liveErr, setLiveErr] = useState<string | null>(null);
   const liveWait = useRef<((q: Pt[] | null | undefined) => void) | null>(null);
   const [camSize, setCamSize] = useState({ w: 0, h: 0 });
@@ -110,7 +137,8 @@ export default function Scanner() {
         const t0 = Date.now();
         try {
           const tag = cam.current ? findNodeHandle(cam.current as any) : null;
-          const r = await previewQuad(tag ?? -1);
+          const pv = liveRef.current;
+          const r = await previewQuad(tag ?? -1, pv ? pv.flatMap((p) => [p.x, p.y]) : null);
           if (dead) break;
           if (r.status !== 'ok') {
             if (++fails.current === 8) setLiveErr(r.status);
@@ -122,20 +150,22 @@ export default function Scanner() {
             const q = a && a.length === 8 ? [0, 1, 2, 3].map((i) => ({ x: a[i * 2], y: a[i * 2 + 1] })) : null;
             if (q) {
               miss.current = 0;
-              const prev = liveRef.current;
-              // plynulý pohyb rámu
-              const next = prev ? q.map((p, i) => ({ x: prev[i].x * 0.4 + p.x * 0.6, y: prev[i].y * 0.4 + p.y * 0.6 })) : q;
-              liveRef.current = next;
-              setLive(next);
-            } else if (++miss.current >= 3) {
+              const next = stabilize(liveRef.current, q);
+              if (next) {
+                liveRef.current = next;
+                setLive(next);
+              }
+            } else if (++miss.current >= 5) {
+              // krátke výpadky (prst, odlesk) rám neskryjú
               liveRef.current = null;
+              pending.current = null;
               setLive(null);
             }
           }
         } catch (e: any) {
           if (++fails.current === 8) setLiveErr(String(e?.message ?? e).slice(0, 60));
         }
-        await sleep(Math.max(60, 220 - (Date.now() - t0)));
+        await sleep(Math.max(30, 90 - (Date.now() - t0)));
       }
     })();
     return () => {

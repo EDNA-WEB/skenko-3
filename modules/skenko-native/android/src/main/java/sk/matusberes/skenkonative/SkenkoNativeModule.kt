@@ -185,7 +185,7 @@ class SkenkoNativeModule : Module() {
     }.runOnQueue(Queues.MAIN)
 
     // živé hľadanie okrajov papiera priamo v Kotline (bez WebView)
-    AsyncFunction("previewQuad") { tag: Int, promise: Promise ->
+    AsyncFunction("previewQuad") { tag: Int, prev: List<Double>?, promise: Promise ->
       // náhľad hľadá v celom okne (spoľahlivejšie než podľa čísla zobrazenia)
       val act = appContext.currentActivity
       var pv: PreviewView? = null
@@ -196,7 +196,7 @@ class SkenkoNativeModule : Module() {
       if (bmp == null) { promise.resolve(mapOf("status" to "noframe:" + pv.implementationMode)); return@AsyncFunction }
       Thread {
         try {
-          val q = EdgeDetect.detect(bmp, 300)
+          val q = EdgeDetect.detect(bmp, 300, prev?.let { p -> if (p.size == 8) p.toDoubleArray() else null })
           bmp.recycle()
           promise.resolve(mapOf("status" to "ok", "quad" to q?.toList()))
         } catch (e: Throwable) {

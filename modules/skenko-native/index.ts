@@ -105,9 +105,9 @@ export function previewFrame(viewTag: number, maxSide = 260): Promise<{ b64: str
   return Native.previewFrame(viewTag, maxSide);
 }
 /** Nájde okraje papiera v aktuálnom náhľade fotoaparátu (priamo v telefóne). quad = [x0,y0,…,x3,y3] v rozsahu 0..1. */
-export function previewQuad(viewTag: number): Promise<{ status: string; quad?: number[] | null; error?: string }> {
+export function previewQuad(viewTag: number, prev?: number[] | null): Promise<{ status: string; quad?: number[] | null; error?: string }> {
   if (!Native?.previewQuad) return Promise.resolve({ status: 'unavailable' });
-  return Native.previewQuad(viewTag);
+  return Native.previewQuad(viewTag, prev ?? null);
 }
 /** Okraje papiera na fotke (súbor) – [x0,y0,…,x3,y3] v rozsahu 0..1 alebo null. */
 export async function detectQuadFile(uri: string): Promise<number[] | null> {
