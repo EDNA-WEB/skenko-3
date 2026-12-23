@@ -5,13 +5,16 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 import * as Clipboard from 'expo-clipboard';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
-import { ArrowLeft, AudioLines, Camera, Check, CheckSquare, Copy, FileText, Image as ImageIcon, MoreVertical, Pause, Pencil, Pin, Play, Share2, Sheet, Square, Tag, Trash2, Type, X } from 'lucide-react-native';
+import { ArrowLeft, AudioLines, Scissors, Camera, Check, CheckSquare, Copy, FileText, Image as ImageIcon, MoreVertical, Pause, Pencil, Pin, Play, Share2, Sheet, Square, Tag, Trash2, Type, X } from 'lucide-react-native';
 import { C, F } from '../theme';
 import { ActionSheet, PromptModal, SheetItem, T } from '../components/ui';
 import { MODULES } from '../modules';
 import { nav } from '../nav';
 import { Block, LABELS, Note, adoptMedia, bid, deleteMedia, deleteNote, fmtDur, flushNotes, getNote, isEmpty, labelOf, mediaFile, noteText, noteTitle, noteToCells, noteToHtml, patchNote, useNotes } from '../notes';
 import { createOffice } from '../files';
+import AudioEditor from './AudioEditor';
+import * as Notifications from 'expo-notifications';
+import { logError } from '../crashlog';
 import { LANG, LOCALE, SPEECH_LANG, tr } from '../i18n';
 import { dictationAvailable, dictationFinish, dictationStart, dictationStop, onDictation } from '../../modules/skenko-native';
 
@@ -51,7 +54,7 @@ export function Wave({ lv, h, played = 1, color = M.color, rest = '#D9CCFB', mar
 
 // ---------- prehrávač nahrávky ----------
 const SPEEDS = [1, 1.5, 2];
-function AudioView({ b, onMenu }: { b: AudioBlock; onMenu: () => void }) {
+function AudioView({ b, onMenu, onEdit }: { b: AudioBlock; onMenu: () => void; onEdit: () => void }) {
   const player = useAudioPlayer(mediaFile(b.file).uri, { updateInterval: 150 });
   const s = useAudioPlayerStatus(player);
   const [rate, setRate] = useState(1);
@@ -84,6 +87,16 @@ function AudioView({ b, onMenu }: { b: AudioBlock; onMenu: () => void }) {
           {fmtDur(cur)} / {fmtDur(dur)}
         </T>
       </View>
+      <Pressable
+        onPress={() => {
+          if (s.playing) player.pause();
+          onEdit();
+        }}
+        style={st.speed}
+        hitSlop={6}
+      >
+        <Scissors size={16} color={M.color} strokeWidth={2.3} />
+      </Pressable>
       <Pressable onPress={nextRate} style={st.speed} hitSlop={6}>
         <T style={{ fontFamily: F.xb, color: M.color, fontSize: 13 }}>{String(rate).replace('.', LANG === 'en' ? '.' : ',')}×</T>
       </Pressable>
@@ -101,6 +114,7 @@ function Recorder({ onDone, onCancel, finishRef, bottom }: { onDone: (b: AudioBl
   const marks = useRef<number[]>([]);
   const [markN, setMarkN] = useState(0);
   const busy = useRef(false);
+  const [bgRec, setBgRec] = useState(true);
 
   useEffect(() => {
     let dead = false;
@@ -111,13 +125,36 @@ function Recorder({ onDone, onCancel, finishRef, bottom }: { onDone: (b: AudioBl
           Alert.alert(tr('Mikrofón'), tr('Na nahrávanie povoľ aplikácii prístup k mikrofónu v nastaveniach telefónu.'));
           return onCancel();
         }
-        await setAudioModeAsync({ allowsRecording: true, allowsBackgroundRecording: true, playsInSilentMode: true });
-        await rec.prepareToRecordAsync();
+        // nahrávanie na pozadí beží ako služba s upozornením – Android 13+ chce povolenie na upozornenia
+        await Notifications.requestPermissionsAsync().catch(() => null);
+        // služba na pozadí sa pri prvom spustení niekedy nestihne pripojiť – skúsi znova, potom nahrá bez pozadia
+        const tries: [boolean, number][] = [
+          [true, 0],
+          [true, 700],
+          [false, 300],
+        ];
+        let last: any = null;
+        let ok = false;
+        for (const [bg, wait] of tries) {
+          if (dead) return;
+          if (wait) await new Promise((r) => setTimeout(r, wait));
+          try {
+            await setAudioModeAsync({ allowsRecording: true, allowsBackgroundRecording: bg, playsInSilentMode: true });
+            await rec.prepareToRecordAsync();
+            ok = true;
+            setBgRec(bg);
+            break;
+          } catch (e) {
+            last = e;
+            logError(e, { where: `record-prepare bg=${bg}` });
+          }
+        }
+        if (!ok) throw last;
         if (dead) return;
         rec.record();
         setStarted(true);
       } catch (e: any) {
-        Alert.alert(tr('Nahrávanie'), tr('Nahrávanie sa nepodarilo spustiť.') + (e?.message ? `\n${e.message}` : ''));
+        Alert.alert(tr('Nahrávanie'), tr('Nahrávanie sa nepodarilo spustiť. Zatvor iné aplikácie, ktoré používajú mikrofón, a skús to znova.'));
         onCancel();
       }
     })();
@@ -183,7 +220,7 @@ function Recorder({ onDone, onCancel, finishRef, bottom }: { onDone: (b: AudioBl
       <View style={{ marginTop: 6 }}>
         <Wave lv={[...pad, ...live]} h={56} color={paused ? '#C9CDD4' : RED} />
       </View>
-      <T style={st.hint}>Nahrávanie pokračuje aj pri zhasnutej obrazovke</T>
+      <T style={st.hint}>{bgRec ? 'Nahrávanie pokračuje aj pri zhasnutej obrazovke' : 'Počas nahrávania nezhasínaj obrazovku'}</T>
       <View style={st.ctrls}>
         <Pressable onPress={togglePause} disabled={!started} style={({ pressed }) => [st.cBtn, pressed && { opacity: 0.7 }]}>
           {paused ? <Play size={24} color={C.ink} fill={C.ink} strokeWidth={2} /> : <Pause size={24} color={C.ink} fill={C.ink} strokeWidth={2} />}
@@ -409,6 +446,7 @@ export default function NoteEditor({ id, start }: { id: string; start?: 'rec' | 
   const [labelSheet, setLabelSheet] = useState(false);
   const [audioMenu, setAudioMenu] = useState<AudioBlock | null>(null);
   const [rename, setRename] = useState<AudioBlock | null>(null);
+  const [editAudio, setEditAudio] = useState<AudioBlock | null>(null);
   const [viewer, setViewer] = useState<ImgBlock | null>(null);
   const [kb, setKb] = useState(0);
   const [baseH, setBaseH] = useState(0);
@@ -655,6 +693,7 @@ export default function NoteEditor({ id, start }: { id: string; start?: 'rec' | 
   ];
   const audioItems: SheetItem[] = audioMenu
     ? [
+        { label: 'Upraviť nahrávku', icon: <Scissors size={20} color={C.ink} />, onPress: () => setEditAudio(audioMenu) },
         { label: 'Premenovať', icon: <Pencil size={20} color={C.ink} />, onPress: () => setRename(audioMenu) },
         {
           label: 'Zdieľať nahrávku',
@@ -721,7 +760,7 @@ export default function NoteEditor({ id, start }: { id: string; start?: 'rec' | 
           onSubmitEditing={() => setFocusReq({ id: blocks[0].id })}
         />
         {blocks.map((b, i) => {
-          if (b.t === 'audio') return <AudioView key={b.id} b={b} onMenu={() => setAudioMenu(b)} />;
+          if (b.t === 'audio') return <AudioView key={b.id + b.file} b={b} onMenu={() => setAudioMenu(b)} onEdit={() => setEditAudio(b)} />;
           if (b.t === 'img')
             return (
               <Pressable key={b.id} onPress={() => setViewer(b)} onLongPress={() => Alert.alert(tr('Vymazať fotku?'), '', [{ text: tr('Nie') }, { text: tr('Vymazať'), style: 'destructive', onPress: () => removeBlock(b) }])}>
@@ -828,6 +867,19 @@ export default function NoteEditor({ id, start }: { id: string; start?: 'rec' | 
 
       <ActionSheet visible={menu} title={noteTitle(note)} items={menuItems} onClose={() => setMenu(false)} />
       <ActionSheet visible={labelSheet} title={tr('Štítok')} items={labelItems} onClose={() => setLabelSheet(false)} />
+      {editAudio && (
+        <AudioEditor
+          key={editAudio.id + editAudio.file}
+          b={editAudio}
+          onClose={() => setEditAudio(null)}
+          onSave={(out) => {
+            const cur = getNote(id)?.blocks ?? blocks;
+            setBlocks(cur.flatMap((x) => (x.id === editAudio.id ? out : [x])));
+            if (!out.some((o) => o.file === editAudio.file)) deleteMedia(editAudio.file);
+            setEditAudio(null);
+          }}
+        />
+      )}
       <ActionSheet visible={!!audioMenu} title={audioMenu?.name} items={audioItems} onClose={() => setAudioMenu(null)} />
       <PromptModal
         visible={!!rename}

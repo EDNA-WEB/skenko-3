@@ -154,6 +154,10 @@ class SkenkoNativeModule : Module() {
     // ---- prezentácia na druhej obrazovke ----
     Events("onExternalDisplay", "onDictation")
 
+    // ---- úprava nahrávok ----
+    AsyncFunction("audioAnalyze") { src: String, windowMs: Int -> AudioEdit.analyze(src, windowMs) }
+    AsyncFunction("audioRender") { src: String, dst: String, ranges: List<List<Double>>, gain: Double -> AudioEdit.render(src, dst, ranges, gain) }
+
     // ---- diktovanie ----
     Function("dictationAvailable") { try { Dictation.available(ctx()) } catch (_: Exception) { false } }
     AsyncFunction("dictationStart") { lang: String ->

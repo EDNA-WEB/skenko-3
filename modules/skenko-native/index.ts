@@ -84,3 +84,16 @@ export function dictationFinish(): Promise<void> {
 export function dictationStop(): Promise<void> {
   return Native?.dictationStop ? Native.dictationStop() : Promise.resolve();
 }
+
+// ---- úprava nahrávok ----
+export type AudioInfo = { dur: number; peaks: number[]; sampleRate: number; channels: number };
+/** Priebeh hlasitosti nahrávky po úsekoch windowMs (0..1). */
+export function audioAnalyze(src: string, windowMs = 50): Promise<AudioInfo> {
+  if (!Native?.audioAnalyze) return Promise.reject(new Error('Úprava nahrávok nie je dostupná'));
+  return Native.audioAnalyze(src, windowMs);
+}
+/** Uloží do dst len zvolené úseky [začiatok, koniec] v sekundách, voliteľne zosilnené. */
+export function audioRender(src: string, dst: string, ranges: [number, number][], gain = 1): Promise<{ dur: number }> {
+  if (!Native?.audioRender) return Promise.reject(new Error('Úprava nahrávok nie je dostupná'));
+  return Native.audioRender(src, dst, ranges, gain);
+}
