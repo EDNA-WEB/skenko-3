@@ -1,3 +1,4 @@
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import React, { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { CheckSquare, Image as ImageIcon, Mic, NotebookPen, PenLine, Pin, PinOff, Search, Tag, Trash2, X } from 'lucide-react-native';
@@ -68,6 +69,7 @@ function Meta({ n }: { n: Note }) {
 }
 
 export default function NotesHome() {
+  const safeB = useSafeAreaInsets().bottom;
   const notes = useNotes();
   const [q, setQ] = useState('');
   const [label, setLabel] = useState<LabelKey | null>(null);
@@ -126,7 +128,7 @@ export default function NotesHome() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 190 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ paddingBottom: 190 + safeB }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <ModuleHeader m="notes" />
         <View style={{ paddingHorizontal: 20, paddingTop: 6 }}>
           <T style={st.h1}>Poznámky</T>
@@ -229,7 +231,7 @@ export default function NotesHome() {
         ))}
       </ScrollView>
 
-      <View style={st.fabs}>
+      <View style={[st.fabs, { bottom: safeB + 100 }]}>
         <Pressable onPress={() => newNote('rec', label)} style={({ pressed }) => [st.fabMic, pressed && { transform: [{ scale: 0.94 }] }]}>
           <Mic size={24} color={M.color} strokeWidth={2.3} />
         </Pressable>

@@ -1,3 +1,4 @@
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Bell, CalendarDays, ChevronLeft, ChevronRight, Gift, MapPin, Mic, NotebookPen, Plus, Repeat, Smartphone } from 'lucide-react-native';
@@ -260,6 +261,7 @@ function Upcoming({ from }: { from: number }) {
 const H0 = 0;
 const PX = 52;
 function Timeline({ days, colW }: { days: number[]; colW: number }) {
+  const safeB = useSafeAreaInsets().bottom;
   const occs = useOccs(days[0], days[days.length - 1] + DAY);
   const sc = useRef<React.ComponentRef<typeof ScrollView>>(null);
   useEffect(() => {
@@ -311,7 +313,7 @@ function Timeline({ days, colW }: { days: number[]; colW: number }) {
           ))}
         </View>
       )}
-      <ScrollView ref={sc} style={{ flex: 1, marginTop: 6 }} contentContainerStyle={{ paddingBottom: 170 }}>
+      <ScrollView ref={sc} style={{ flex: 1, marginTop: 6 }} contentContainerStyle={{ paddingBottom: 170 + safeB }}>
         <View style={{ height: PX * 24, marginLeft: 44, marginRight: 10 }}>
           {Array.from({ length: 24 }, (_, i) => (
             <View key={i} style={{ position: 'absolute', top: i * PX, left: -44, right: 0, flexDirection: 'row', alignItems: 'flex-start' }}>
@@ -398,6 +400,7 @@ function useSelDay(): [number, (d: number) => void] {
 }
 
 function ListView() {
+  const safeB = useSafeAreaInsets().bottom;
   const from = dayStart(Date.now());
   const occs = useOccs(from, from + 90 * DAY);
   const days: number[] = [];
@@ -406,7 +409,7 @@ function ListView() {
     if (occs.some((o) => onDay(o, d)) || holidayOf(d)) days.push(d);
   }
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: 190 }}>
+    <ScrollView contentContainerStyle={{ paddingBottom: 190 + safeB }}>
       {days.length === 0 && <T style={{ textAlign: 'center', color: C.mute, marginTop: 40 }}>Žiadne udalosti v najbližších 3 mesiacoch</T>}
       {days.map((d) => (
         <View key={d}>
@@ -419,6 +422,7 @@ function ListView() {
 }
 
 export default function CalendarHome() {
+  const safeB = useSafeAreaInsets().bottom;
   useCalendar();
   const view = getPrefs().view as View_;
   const [sel, setSel] = useSelDay();
@@ -489,7 +493,7 @@ export default function CalendarHome() {
   return (
     <View style={{ flex: 1 }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
       {view === 'month' ? (
-        <ScrollView contentContainerStyle={{ paddingBottom: 190 }} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={{ paddingBottom: 190 + safeB }} showsVerticalScrollIndicator={false}>
           {header}
           <View style={{ marginHorizontal: 14 }}>
             <MonthGrid y={y} m={m} sel={sel} onSel={setSel} occs={occs} />
@@ -511,7 +515,7 @@ export default function CalendarHome() {
       )}
 
       {!voice && (
-        <View style={st.fabs}>
+        <View style={[st.fabs, { bottom: safeB + 100 }]}>
           <Pressable onPress={() => setVoice(true)} style={({ pressed }) => [st.fabMic, pressed && { transform: [{ scale: 0.94 }] }]}>
             <Mic size={24} color={M.color} strokeWidth={2.3} />
           </Pressable>
