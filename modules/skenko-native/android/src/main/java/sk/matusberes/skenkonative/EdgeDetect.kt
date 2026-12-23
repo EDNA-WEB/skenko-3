@@ -15,6 +15,7 @@ import kotlin.math.sqrt
  */
 object EdgeDetect {
   @JvmField var refineOn = true
+  @JvmField var legacyFallback = false
   private class Cand(val q: DoubleArray, val score: Double, val rank: Int)
 
   fun detect(src: Bitmap, maxSide: Int = 220, prev: DoubleArray? = null): DoubleArray? {
@@ -31,6 +32,8 @@ object EdgeDetect {
       gray[i] = 0.299f * ((c shr 16) and 255) + 0.587f * ((c shr 8) and 255) + 0.114f * (c and 255)
     }
     detectLines(gray, w, h, prev)?.let { return it }
+    // starší postup (oblasti) dával falošné rámy okolo bloku textu – radšej nič než zlý rám
+    if (!legacyFallback) return null
     val g = blur(gray, w, h, 2)
 
     // Sobel
@@ -470,8 +473,14 @@ object EdgeDetect {
         val qcx = (Q[0][0] + Q[1][0] + Q[2][0] + Q[3][0]) / 4; val qcy = (Q[0][1] + Q[1][1] + Q[2][1] + Q[3][1]) / 4
         val ct = doubleArrayOf(contrast(Q[0], Q[1], qcx, qcy), contrast(Q[1], Q[2], qcx, qcy), contrast(Q[2], Q[3], qcx, qcy), contrast(Q[3], Q[0], qcx, qcy))
         // papier je oproti okoliu na všetkých stranách svetlejší (alebo na všetkých tmavší) – tieň či riadok textu nie
-        val pos = ct.count { it > 0.02 }; val neg = ct.count { it < -0.02 }
-        if (pos in 1..3 && neg > 0) continue
+        // papier je svetlejší ako okolie na každej strane (blok textu na papieri je naopak tmavší než okraje okolo)
+        val neg = ct.count { it < -0.015 }
+        val pos = ct.count { it > 0.03 }
+        if (neg > 0 || pos < 2) continue
+        // tvar listu: protiľahlé strany približne rovnobežné (aj pri fotení zošikma)
+        fun angOf(a: DoubleArray, b: DoubleArray) = atan2(b[1] - a[1], b[0] - a[0])
+        fun angDiff(x: Double, y: Double): Double { var d = abs(x - y) % Math.PI; if (d > Math.PI / 2) d = Math.PI - d; return Math.toDegrees(d) }
+        if (angDiff(angOf(Q[0], Q[1]), angOf(Q[3], Q[2])) > 18 || angDiff(angOf(Q[1], Q[2]), angOf(Q[0], Q[3])) > 18) continue
         val cw = ct.map { if (it.isNaN()) 1.0 else min(1.0, max(0.1, abs(it) / 0.08)) }
         val cmin = cw.minOrNull()!!
         if (cmin < 0.2) continue

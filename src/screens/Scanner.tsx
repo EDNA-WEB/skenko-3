@@ -74,6 +74,41 @@ export default function Scanner() {
   const liveId = useRef(0);
   const fails = useRef(0);
   const pending = useRef<Pt[] | null>(null);
+  const jumpN = useRef(0);
+  // plynulé zobrazenie: rám každý snímok obrazovky (60/s) dobieha k poslednej známej polohe okrajov
+  const shown = useRef<Pt[] | null>(null);
+  useEffect(() => {
+    if (mode !== 'camera') return;
+    let raf = 0;
+    const tick = () => {
+      const t = liveRef.current;
+      const cur = shown.current;
+      if (!t) {
+        if (cur) {
+          shown.current = null;
+          setLive(null);
+        }
+      } else if (!cur) {
+        shown.current = t;
+        setLive(t);
+      } else {
+        let moved = 0;
+        const nx = cur.map((p, i) => {
+          const x = p.x + (t[i].x - p.x) * 0.22,
+            y = p.y + (t[i].y - p.y) * 0.22;
+          moved = Math.max(moved, Math.abs(x - p.x), Math.abs(y - p.y));
+          return { x, y };
+        });
+        if (moved > 0.0004) {
+          shown.current = nx;
+          setLive(nx);
+        }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [mode]);
   /**
    * Stabilizácia rámu: drobné trasenie ruky vyhladí, veľký skok prijme až keď ho potvrdia 2 snímky po sebe
    * (jeden zlý snímok rám nerozhodí). Nový rám sa ukáže až po 2 zhodných snímkoch.
@@ -87,17 +122,27 @@ export default function Scanner() {
     }
     const d = dist(prev, q);
     if (d > 0.07) {
+      // veľký skok prijme až po 3 zhodných snímkoch po sebe
       const pd = pending.current;
-      pending.current = q;
       if (pd && dist(pd, q) < 0.04) {
-        pending.current = null;
-        return q;
+        jumpN.current++;
+        pending.current = q;
+        if (jumpN.current >= 2) {
+          pending.current = null;
+          jumpN.current = 0;
+          return q;
+        }
+      } else {
+        pending.current = q;
+        jumpN.current = 0;
       }
       return prev;
     }
+    jumpN.current = 0;
     pending.current = null;
     // malý pohyb = trasenie → silné vyhladenie; väčší = skutočný pohyb → rýchle dobehnutie
-    const a = d < 0.012 ? 0.25 : d < 0.035 ? 0.5 : 0.8;
+    // rám na obrazovke už plynulo dobieha sám – tu len utlmiť drobné chvenie
+    const a = d < 0.008 ? 0.35 : d < 0.02 ? 0.7 : 1;
     return prev.map((p, i) => ({ x: p.x + (q[i].x - p.x) * a, y: p.y + (q[i].y - p.y) * a }));
   }
   const [liveErr, setLiveErr] = useState<string | null>(null);
@@ -151,15 +196,11 @@ export default function Scanner() {
             if (q) {
               miss.current = 0;
               const next = stabilize(liveRef.current, q);
-              if (next) {
-                liveRef.current = next;
-                setLive(next);
-              }
+              if (next) liveRef.current = next;
             } else if (++miss.current >= 5) {
               // krátke výpadky (prst, odlesk) rám neskryjú
               liveRef.current = null;
               pending.current = null;
-              setLive(null);
             }
           }
         } catch (e: any) {
