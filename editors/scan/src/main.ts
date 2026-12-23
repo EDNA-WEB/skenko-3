@@ -4,7 +4,7 @@ import './style.css';
 import { I } from './icons';
 import { Filter, Quad, detect, loadImage, readOmr, warp } from './vision';
 
-type Page = { id: string; src: string; img?: HTMLImageElement; quad?: Quad; found?: boolean; rot: number; filter: Filter; thumb?: string; hint?: Quad };
+type Page = { id: string; src: string; img?: HTMLImageElement; quad?: Quad; found?: boolean; rot: number; filter: Filter; thumb?: string; hint?: Quad; guide?: Quad };
 
 const post = (m: any) => {
   const w = window as any;
@@ -75,9 +75,14 @@ async function ensure(p: Page) {
   if (!p.quad) {
     const r = detect(p.img);
     // okraje z živého náhľadu fotoaparátu, keď ich na fotke samotnej nenájde isto
+    const clamp = (q: Quad) => q.map((v) => ({ x: Math.min(1, Math.max(0, v.x)), y: Math.min(1, Math.max(0, v.y)) })) as Quad;
     if (!r.found && p.hint) {
-      p.quad = p.hint.map((q) => ({ x: Math.min(1, Math.max(0, q.x)), y: Math.min(1, Math.max(0, q.y)) })) as Quad;
+      p.quad = clamp(p.hint);
       p.found = true;
+    } else if (!r.found && p.guide) {
+      // nenašiel – oreže aspoň podľa žltého rámu z fotoaparátu (nie celá fotka s rukou)
+      p.quad = clamp(p.guide);
+      p.found = false;
     } else {
       p.quad = r.quad;
       p.found = r.found;
@@ -365,7 +370,7 @@ window.addEventListener('resize', () => mode === 'edges' && drawPoly());
   if (m.type === 'add') {
     const first = pages.length;
     if (m.opts) opts = m.opts;
-    for (const s of m.pages as { id: string; src: string; hint?: Quad }[]) pages.push({ id: s.id, src: s.src, hint: s.hint, rot: 0, filter: opts.filter ?? defFilter });
+    for (const s of m.pages as { id: string; src: string; hint?: Quad }[]) pages.push({ id: s.id, src: s.src, hint: s.hint, guide: (s as any).guide, rot: 0, filter: opts.filter ?? defFilter });
     cur = first;
     mode = opts.crop ? 'edges' : 'view';
     document.querySelector('#acts [data-a="edges"]')?.classList.toggle('on', mode === 'edges');

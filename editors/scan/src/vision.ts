@@ -216,6 +216,9 @@ export function polyArea(q: Quad) {
 /** Nájde okraje dokumentu na fotke. Keď si nie je istý, vráti rám s malým okrajom. */
 export function detect(img: HTMLImageElement, fast = false): { quad: Quad; found: boolean } {
   const { gray, w, h } = grayOf(img, fast ? 220 : 360);
+  // 1) priamky – najpresnejšie a najodolnejšie
+  const byLines = detectLines(gray, w, h);
+  if (byLines) return { quad: byLines.quad, found: true };
   const g = blur(gray, w, h, 2);
   // 1) hrany (Sobel) – papier na podobne svetlom stole
   const mag = new Float32Array(w * h);
@@ -674,4 +677,196 @@ export function readOmr(img: HTMLImageElement, quad: Quad, rot: number, n: numbe
     else out.push('ABCD'[dk.indexOf(srt[0])]);
   }
   return out;
+}
+
+// ---------- hľadanie okrajov podľa priamok (ako profesionálne skenery) ----------
+/**
+ * Hrany (Canny) → priamky (Houghova transformácia) → najlepší štvoruholník z 2 „vodorovných“ a 2 „zvislých“ priamok,
+ * ktorého strany ležia na skutočných hranách. Odolné voči ruke, tieňu, svetlej stene aj rozmazaniu.
+ */
+export function detectLines(gray0: Float32Array, w: number, h: number): { quad: Quad; score: number } | null {
+  const g = blur(blur(gray0, w, h, 1), w, h, 1);
+  const n = w * h;
+  const gx = new Float32Array(n),
+    gy = new Float32Array(n),
+    mag = new Float32Array(n);
+  for (let y = 1; y < h - 1; y++)
+    for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      const a = g[i + 1 - w] + 2 * g[i + 1] + g[i + 1 + w] - g[i - 1 - w] - 2 * g[i - 1] - g[i - 1 + w];
+      const b = g[i - 1 + w] + 2 * g[i + w] + g[i + 1 + w] - g[i - 1 - w] - 2 * g[i - w] - g[i + 1 - w];
+      gx[i] = a;
+      gy[i] = b;
+      mag[i] = Math.hypot(a, b);
+    }
+  // potlačenie nemaxím – tenké hrany
+  const thin = new Float32Array(n);
+  for (let y = 1; y < h - 1; y++)
+    for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      const m = mag[i];
+      if (m < 1) continue;
+      const ang = Math.atan2(gy[i], gx[i]);
+      let d = Math.round(((ang < 0 ? ang + Math.PI : ang) / Math.PI) * 4) % 4;
+      const o = d === 0 ? 1 : d === 1 ? w + 1 : d === 2 ? w : w - 1;
+      if (m >= mag[i + o] && m >= mag[i - o]) thin[i] = m;
+    }
+  // prahy z rozloženia síl hrán
+  const vals: number[] = [];
+  for (let i = 0; i < n; i += 3) if (thin[i] > 0) vals.push(thin[i]);
+  if (vals.length < 50) return null;
+  vals.sort((a, b) => a - b);
+  const hi = vals[Math.floor(vals.length * 0.8)];
+  const lo = hi * 0.45;
+  const edge = new Uint8Array(n);
+  const st: number[] = [];
+  for (let i = 0; i < n; i++)
+    if (thin[i] >= hi) {
+      edge[i] = 1;
+      st.push(i);
+    }
+  while (st.length) {
+    const p = st.pop()!;
+    for (const o of [-1, 1, -w, w, -w - 1, -w + 1, w - 1, w + 1]) {
+      const q = p + o;
+      if (q > 0 && q < n && !edge[q] && thin[q] >= lo) {
+        edge[q] = 1;
+        st.push(q);
+      }
+    }
+  }
+  // hrana „v blízkosti“ (±2 px) pre hodnotenie strán
+  const near = new Uint8Array(n);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      if (!edge[y * w + x]) continue;
+      for (let dy = -2; dy <= 2; dy++)
+        for (let dx = -2; dx <= 2; dx++) {
+          const xx = x + dx,
+            yy = y + dy;
+          if (xx >= 0 && yy >= 0 && xx < w && yy < h) near[yy * w + xx] = 1;
+        }
+    }
+  // Hough: θ 0..179°, hlasujú len smery blízko smeru gradientu
+  const T = 180;
+  const diag = Math.ceil(Math.hypot(w, h));
+  const R = 2 * diag + 1;
+  const acc = new Float32Array(T * R);
+  const cs = new Float32Array(T),
+    sn = new Float32Array(T);
+  for (let t = 0; t < T; t++) {
+    cs[t] = Math.cos((t * Math.PI) / 180);
+    sn[t] = Math.sin((t * Math.PI) / 180);
+  }
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (!edge[i]) continue;
+      let a = (Math.atan2(gy[i], gx[i]) * 180) / Math.PI;
+      if (a < 0) a += 180;
+      const c = Math.round(a);
+      for (let dt = -12; dt <= 12; dt++) {
+        const t = (((c + dt) % T) + T) % T;
+        const r = Math.round(x * cs[t] + y * sn[t]) + diag;
+        acc[t * R + r] += 1;
+      }
+    }
+  // vrcholy
+  type Ln = { t: number; r: number; v: number };
+  const minVotes = Math.min(w, h) * 0.12;
+  const peaks: Ln[] = [];
+  for (let t = 0; t < T; t++)
+    for (let r = 0; r < R; r++) {
+      const v = acc[t * R + r];
+      if (v < minVotes) continue;
+      let isMax = true;
+      for (let dt = -3; dt <= 3 && isMax; dt++)
+        for (let dr = -4; dr <= 4; dr++) {
+          if (!dt && !dr) continue;
+          const tt = (((t + dt) % T) + T) % T;
+          const rr = t + dt < 0 || t + dt >= T ? 2 * diag - r + dr : r + dr;
+          if (rr < 0 || rr >= R) continue;
+          const u = acc[tt * R + rr];
+          if (u > v || (u === v && (dt < 0 || (dt === 0 && dr < 0)))) {
+            isMax = false;
+            break;
+          }
+        }
+      if (isMax) peaks.push({ t, r: r - diag, v });
+    }
+  peaks.sort((a, b) => b.v - a.v);
+  // zlúč takmer rovnaké priamky
+  const lines: Ln[] = [];
+  for (const p of peaks) {
+    if (lines.some((l) => Math.min(Math.abs(l.t - p.t), 180 - Math.abs(l.t - p.t)) < 6 && Math.abs(l.r - (Math.abs(l.t - p.t) > 90 ? -p.r : p.r)) < Math.min(w, h) * 0.04)) continue;
+    lines.push(p);
+    if (lines.length >= 22) break;
+  }
+  const hor = lines.filter((l) => l.t >= 45 && l.t < 135).slice(0, 9);
+  const ver = lines.filter((l) => l.t < 45 || l.t >= 135).slice(0, 9);
+  if (hor.length < 2 || ver.length < 2) return null;
+  const inter = (a: Ln, b: Ln): [number, number] | null => {
+    const d = cs[a.t] * sn[b.t] - sn[a.t] * cs[b.t];
+    if (Math.abs(d) < 1e-6) return null;
+    return [(a.r * sn[b.t] - b.r * sn[a.t]) / d, (cs[a.t] * b.r - cs[b.t] * a.r) / d];
+  };
+  // podiel strany, ktorý leží na hrane
+  const support = (p: [number, number], q: [number, number]) => {
+    const L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    const N = Math.max(12, Math.min(80, Math.round(L / 3)));
+    let hit = 0,
+      tot = 0;
+    for (let k = 1; k < N; k++) {
+      const x = Math.round(p[0] + ((q[0] - p[0]) * k) / N),
+        y = Math.round(p[1] + ((q[1] - p[1]) * k) / N);
+      if (x < 0 || y < 0 || x >= w || y >= h) continue;
+      tot++;
+      if (near[y * w + x]) hit++;
+    }
+    return tot < N * 0.5 ? 0 : hit / tot;
+  };
+  const yOf = (l: Ln) => (Math.abs(sn[l.t]) > 1e-6 ? (l.r - (w / 2) * cs[l.t]) / sn[l.t] : 0);
+  const xOf = (l: Ln) => (Math.abs(cs[l.t]) > 1e-6 ? (l.r - (h / 2) * sn[l.t]) / cs[l.t] : 0);
+  let best: { quad: Quad; score: number } | null = null;
+  for (let a = 0; a < hor.length; a++)
+    for (let b = a + 1; b < hor.length; b++) {
+      let [top, bot] = [hor[a], hor[b]];
+      if (yOf(top) > yOf(bot)) [top, bot] = [bot, top];
+      if (Math.abs(yOf(bot) - yOf(top)) < h * 0.2) continue;
+      for (let c = 0; c < ver.length; c++)
+        for (let d = c + 1; d < ver.length; d++) {
+          let [lef, rig] = [ver[c], ver[d]];
+          if (xOf(lef) > xOf(rig)) [lef, rig] = [rig, lef];
+          if (Math.abs(xOf(rig) - xOf(lef)) < w * 0.2) continue;
+          const P = [inter(top, lef), inter(top, rig), inter(bot, rig), inter(bot, lef)];
+          if (P.some((p) => !p || p[0] < -w * 0.06 || p[0] > w * 1.06 || p[1] < -h * 0.06 || p[1] > h * 1.06)) continue;
+          const Q = P as [number, number][];
+          // konvexnosť a uhly
+          let ok = true;
+          let sgn = 0;
+          for (let k = 0; k < 4 && ok; k++) {
+            const p0 = Q[(k + 3) % 4],
+              p1 = Q[k],
+              p2 = Q[(k + 1) % 4];
+            const v1 = [p0[0] - p1[0], p0[1] - p1[1]],
+              v2 = [p2[0] - p1[0], p2[1] - p1[1]];
+            const cr = v1[0] * v2[1] - v1[1] * v2[0];
+            if (!sgn) sgn = Math.sign(cr);
+            else if (Math.sign(cr) !== sgn) ok = false;
+            const cos = (v1[0] * v2[0] + v1[1] * v2[1]) / (Math.hypot(v1[0], v1[1]) * Math.hypot(v2[0], v2[1]) || 1);
+            if (Math.abs(cos) > 0.6) ok = false;
+          }
+          if (!ok) continue;
+          const area = Math.abs((Q[0][0] * Q[1][1] - Q[1][0] * Q[0][1]) + (Q[1][0] * Q[2][1] - Q[2][0] * Q[1][1]) + (Q[2][0] * Q[3][1] - Q[3][0] * Q[2][1]) + (Q[3][0] * Q[0][1] - Q[0][0] * Q[3][1])) / 2 / (w * h);
+          if (area < 0.12 || area > 0.97) continue;
+          const s = [support(Q[0], Q[1]), support(Q[1], Q[2]), support(Q[2], Q[3]), support(Q[3], Q[0])];
+          const mn = Math.min(...s);
+          const mean = (s[0] + s[1] + s[2] + s[3]) / 4;
+          if (mn < 0.3 || mean < 0.5) continue;
+          const score = mean * Math.sqrt(mn) * (0.55 + 0.45 * Math.sqrt(area));
+          if (!best || score > best.score)
+            best = { quad: Q.map(([x, y]) => ({ x: Math.min(1, Math.max(0, x / (w - 1))), y: Math.min(1, Math.max(0, y / (h - 1))) })) as Quad, score };
+        }
+    }
+  return best;
 }

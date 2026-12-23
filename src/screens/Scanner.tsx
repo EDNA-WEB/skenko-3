@@ -139,6 +139,20 @@ export default function Scanner() {
   }, [mode, ready, perm?.granted]);
 
   /** Okraje zo živého náhľadu prepočítané na súradnice fotky (náhľad je orezaný na výšku obrazovky). */
+  function toPhoto(q: Pt[], pw: number, ph: number): Pt[] {
+    const av = camSize.w / camSize.h;
+    const ap = pw / ph;
+    return q.map((p) => (ap > av ? { x: 0.5 + (p.x - 0.5) * (av / ap), y: p.y } : { x: p.x, y: 0.5 + (p.y - 0.5) * (ap / av) }));
+  }
+  /** Žltý rám (návod) na fotke – keď sa okraje papiera nenájdu, oreže sa aspoň podľa neho. */
+  function guideFor(pw: number, ph: number): Pt[] | undefined {
+    if (!camSize.w || !camSize.h || !pw || !ph) return undefined;
+    const x0 = (camSize.w - fw) / 2 / camSize.w,
+      y0 = (camSize.h - fh) / 2 / camSize.h;
+    const x1 = 1 - x0,
+      y1 = 1 - y0;
+    return toPhoto([{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }], pw, ph);
+  }
   function hintFor(pw: number, ph: number): Pt[] | undefined {
     const q = liveRef.current;
     if (!q || !camSize.w || !camSize.h || !pw || !ph) return undefined;
@@ -147,7 +161,7 @@ export default function Scanner() {
     return q.map((p) => (ap > av ? { x: 0.5 + (p.x - 0.5) * (av / ap), y: p.y } : { x: p.x, y: 0.5 + (p.y - 0.5) * (ap / av) }));
   }
 
-  function addPages(p: { id: string; src: string; hint?: Pt[] }[]) {
+  function addPages(p: { id: string; src: string; hint?: Pt[]; guide?: Pt[] }[]) {
     if (webReady.current) send({ type: 'add', lang: LANG, opts, pages: p });
     else queue.current.push(...p);
   }
@@ -191,6 +205,7 @@ export default function Scanner() {
       const pic = await cam.current.takePictureAsync({ quality: 0.92, shutterSound: false });
       if (!pic?.uri) throw new Error('Fotka sa nepodarila');
       const hint = hintFor(pic.width, pic.height);
+      const guide = guideFor(pic.width, pic.height);
       const p = await prep(pic.uri);
       try {
         new File(pic.uri).delete();
@@ -198,7 +213,7 @@ export default function Scanner() {
       setLastThumb(p.uri);
       const n = count + 1;
       setCount(n);
-      addPages([{ id: String(Date.now()), src: p.src, hint }]);
+      addPages([{ id: String(Date.now()), src: p.src, hint, guide }]);
       if (opts.max && n >= opts.max) setMode('review');
     } catch (e: any) {
       Alert.alert('Fotoaparát', String(e?.message ?? e));

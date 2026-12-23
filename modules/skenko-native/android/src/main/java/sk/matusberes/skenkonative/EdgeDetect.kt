@@ -29,6 +29,7 @@ object EdgeDetect {
       val c = px[i]
       gray[i] = 0.299f * ((c shr 16) and 255) + 0.587f * ((c shr 8) and 255) + 0.114f * (c and 255)
     }
+    detectLines(gray, w, h)?.let { return it }
     val g = blur(gray, w, h, 2)
 
     // Sobel
@@ -239,5 +240,172 @@ object EdgeDetect {
       if (abs(cos) > 0.72) return null
     }
     return q to min(1.0, fill) * sqrt(area)
+  }
+
+  // ---------- priamky: Canny → Hough → najlepší štvoruholník ----------
+  private class Ln(val t: Int, val r: Int, val v: Float)
+
+  fun detectLines(gray0: FloatArray, w: Int, h: Int): DoubleArray? {
+    val g = blur(blur(gray0, w, h, 1), w, h, 1)
+    val n = w * h
+    val gx = FloatArray(n); val gy = FloatArray(n); val mag = FloatArray(n)
+    for (y in 1 until h - 1) for (x in 1 until w - 1) {
+      val i = y * w + x
+      val a = g[i + 1 - w] + 2 * g[i + 1] + g[i + 1 + w] - g[i - 1 - w] - 2 * g[i - 1] - g[i - 1 + w]
+      val b = g[i - 1 + w] + 2 * g[i + w] + g[i + 1 + w] - g[i - 1 - w] - 2 * g[i - w] - g[i + 1 - w]
+      gx[i] = a; gy[i] = b; mag[i] = hypot(a, b)
+    }
+    val thin = FloatArray(n)
+    for (y in 1 until h - 1) for (x in 1 until w - 1) {
+      val i = y * w + x
+      val m = mag[i]
+      if (m < 1f) continue
+      var ang = atan2(gy[i].toDouble(), gx[i].toDouble())
+      if (ang < 0) ang += Math.PI
+      val d = Math.round(ang / Math.PI * 4).toInt() % 4
+      val o = when (d) { 0 -> 1; 1 -> w + 1; 2 -> w; else -> w - 1 }
+      if (m >= mag[i + o] && m >= mag[i - o]) thin[i] = m
+    }
+    val vals = ArrayList<Float>()
+    var i0 = 0
+    while (i0 < n) { if (thin[i0] > 0) vals.add(thin[i0]); i0 += 3 }
+    if (vals.size < 50) return null
+    vals.sort()
+    val hi = vals[(vals.size * 0.8).toInt()]
+    val lo = hi * 0.45f
+    val edge = ByteArray(n)
+    val st = IntArray(n)
+    var sp = 0
+    for (i in 0 until n) if (thin[i] >= hi) { edge[i] = 1; st[sp++] = i }
+    val offs = intArrayOf(-1, 1, -w, w, -w - 1, -w + 1, w - 1, w + 1)
+    while (sp > 0) {
+      val p = st[--sp]
+      for (o in offs) {
+        val q = p + o
+        if (q > 0 && q < n && edge[q].toInt() == 0 && thin[q] >= lo) { edge[q] = 1; st[sp++] = q }
+      }
+    }
+    val near = ByteArray(n)
+    for (y in 0 until h) for (x in 0 until w) {
+      if (edge[y * w + x].toInt() == 0) continue
+      for (dy in -2..2) for (dx in -2..2) {
+        val xx = x + dx; val yy = y + dy
+        if (xx >= 0 && yy >= 0 && xx < w && yy < h) near[yy * w + xx] = 1
+      }
+    }
+    val T = 180
+    val diag = Math.ceil(hypot(w.toDouble(), h.toDouble())).toInt()
+    val R = 2 * diag + 1
+    val acc = FloatArray(T * R)
+    val cs = DoubleArray(T) { Math.cos(it * Math.PI / 180) }
+    val sn = DoubleArray(T) { Math.sin(it * Math.PI / 180) }
+    for (y in 0 until h) for (x in 0 until w) {
+      val i = y * w + x
+      if (edge[i].toInt() == 0) continue
+      var a = Math.toDegrees(atan2(gy[i].toDouble(), gx[i].toDouble()))
+      if (a < 0) a += 180.0
+      val c = Math.round(a).toInt()
+      for (dt in -12..12) {
+        val t = (((c + dt) % T) + T) % T
+        val r = Math.round(x * cs[t] + y * sn[t]).toInt() + diag
+        acc[t * R + r] += 1f
+      }
+    }
+    val minVotes = min(w, h) * 0.12f
+    val peaks = ArrayList<Ln>()
+    for (t in 0 until T) for (r in 0 until R) {
+      val v = acc[t * R + r]
+      if (v < minVotes) continue
+      var isMax = true
+      loop@ for (dt in -3..3) for (dr in -4..4) {
+        if (dt == 0 && dr == 0) continue
+        val tt = (((t + dt) % T) + T) % T
+        val rr = if (t + dt < 0 || t + dt >= T) 2 * diag - r + dr else r + dr
+        if (rr < 0 || rr >= R) continue
+        val u = acc[tt * R + rr]
+        if (u > v || (u == v && (dt < 0 || (dt == 0 && dr < 0)))) { isMax = false; break@loop }
+      }
+      if (isMax) peaks.add(Ln(t, r - diag, v))
+    }
+    peaks.sortByDescending { it.v }
+    val lines = ArrayList<Ln>()
+    val tolR = min(w, h) * 0.04
+    for (p in peaks) {
+      val dup = lines.any { l ->
+        val dtt = abs(l.t - p.t)
+        min(dtt, 180 - dtt) < 6 && abs(l.r - (if (dtt > 90) -p.r else p.r)) < tolR
+      }
+      if (dup) continue
+      lines.add(p)
+      if (lines.size >= 22) break
+    }
+    val hor = lines.filter { it.t in 45..134 }.take(9)
+    val ver = lines.filter { it.t < 45 || it.t >= 135 }.take(9)
+    if (hor.size < 2 || ver.size < 2) return null
+    fun inter(a: Ln, b: Ln): DoubleArray? {
+      val d = cs[a.t] * sn[b.t] - sn[a.t] * cs[b.t]
+      if (abs(d) < 1e-6) return null
+      return doubleArrayOf((a.r * sn[b.t] - b.r * sn[a.t]) / d, (cs[a.t] * b.r - cs[b.t] * a.r) / d)
+    }
+    fun support(p: DoubleArray, q: DoubleArray): Double {
+      val L = hypot(q[0] - p[0], q[1] - p[1])
+      val N = max(12, min(80, Math.round(L / 3).toInt()))
+      var hit = 0; var tot = 0
+      for (k in 1 until N) {
+        val x = Math.round(p[0] + (q[0] - p[0]) * k / N).toInt()
+        val y = Math.round(p[1] + (q[1] - p[1]) * k / N).toInt()
+        if (x < 0 || y < 0 || x >= w || y >= h) continue
+        tot++
+        if (near[y * w + x].toInt() == 1) hit++
+      }
+      return if (tot < N * 0.5) 0.0 else hit.toDouble() / tot
+    }
+    fun yOf(l: Ln) = if (abs(sn[l.t]) > 1e-6) (l.r - (w / 2.0) * cs[l.t]) / sn[l.t] else 0.0
+    fun xOf(l: Ln) = if (abs(cs[l.t]) > 1e-6) (l.r - (h / 2.0) * sn[l.t]) / cs[l.t] else 0.0
+    var best: DoubleArray? = null
+    var bestScore = -1.0
+    for (a in hor.indices) for (b in a + 1 until hor.size) {
+      var top = hor[a]; var bot = hor[b]
+      if (yOf(top) > yOf(bot)) { val t = top; top = bot; bot = t }
+      if (abs(yOf(bot) - yOf(top)) < h * 0.2) continue
+      for (c in ver.indices) for (d in c + 1 until ver.size) {
+        var lef = ver[c]; var rig = ver[d]
+        if (xOf(lef) > xOf(rig)) { val t = lef; lef = rig; rig = t }
+        if (abs(xOf(rig) - xOf(lef)) < w * 0.2) continue
+        val P = arrayOf(inter(top, lef), inter(top, rig), inter(bot, rig), inter(bot, lef))
+        if (P.any { it == null || it[0] < -w * 0.06 || it[0] > w * 1.06 || it[1] < -h * 0.06 || it[1] > h * 1.06 }) continue
+        val Q = P.map { it!! }
+        var ok = true
+        var sgn = 0.0
+        for (k in 0 until 4) {
+          val p0 = Q[(k + 3) % 4]; val p1 = Q[k]; val p2 = Q[(k + 1) % 4]
+          val v1x = p0[0] - p1[0]; val v1y = p0[1] - p1[1]; val v2x = p2[0] - p1[0]; val v2y = p2[1] - p1[1]
+          val cr = v1x * v2y - v1y * v2x
+          if (sgn == 0.0) sgn = Math.signum(cr) else if (Math.signum(cr) != sgn) { ok = false; break }
+          val den = hypot(v1x, v1y) * hypot(v2x, v2y)
+          val cos = if (den > 0) (v1x * v2x + v1y * v2y) / den else 1.0
+          if (abs(cos) > 0.6) { ok = false; break }
+        }
+        if (!ok) continue
+        val area = abs((Q[0][0] * Q[1][1] - Q[1][0] * Q[0][1]) + (Q[1][0] * Q[2][1] - Q[2][0] * Q[1][1]) +
+          (Q[2][0] * Q[3][1] - Q[3][0] * Q[2][1]) + (Q[3][0] * Q[0][1] - Q[0][0] * Q[3][1])) / 2 / (w.toDouble() * h)
+        if (area < 0.12 || area > 0.97) continue
+        val s = doubleArrayOf(support(Q[0], Q[1]), support(Q[1], Q[2]), support(Q[2], Q[3]), support(Q[3], Q[0]))
+        val mn = s.minOrNull()!!
+        val mean = s.average()
+        if (mn < 0.3 || mean < 0.5) continue
+        val score = mean * sqrt(mn) * (0.55 + 0.45 * sqrt(area))
+        if (score > bestScore) {
+          bestScore = score
+          val out = DoubleArray(8)
+          for (k in 0 until 4) {
+            out[k * 2] = min(1.0, max(0.0, Q[k][0] / (w - 1)))
+            out[k * 2 + 1] = min(1.0, max(0.0, Q[k][1] / (h - 1)))
+          }
+          best = out
+        }
+      }
+    }
+    return best
   }
 }

@@ -187,7 +187,7 @@ class SkenkoNativeModule : Module() {
       if (bmp == null) { promise.resolve(mapOf("status" to "noframe")); return@AsyncFunction }
       Thread {
         try {
-          val q = EdgeDetect.detect(bmp, 220)
+          val q = EdgeDetect.detect(bmp, 300)
           bmp.recycle()
           promise.resolve(mapOf("status" to "ok", "quad" to q?.toList()))
         } catch (e: Throwable) {
