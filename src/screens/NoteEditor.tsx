@@ -13,7 +13,6 @@ import { nav } from '../nav';
 import { Block, LABELS, Note, adoptMedia, bid, deleteMedia, deleteNote, fmtDur, flushNotes, getNote, isEmpty, labelOf, mediaFile, noteText, noteTitle, noteToCells, noteToHtml, patchNote, useNotes } from '../notes';
 import { createOffice } from '../files';
 import AudioEditor from './AudioEditor';
-import * as Notifications from 'expo-notifications';
 import { logError } from '../crashlog';
 import { LANG, LOCALE, SPEECH_LANG, tr } from '../i18n';
 import { dictationAvailable, dictationFinish, dictationStart, dictationStop, onDictation } from '../../modules/skenko-native';
@@ -114,7 +113,7 @@ function Recorder({ onDone, onCancel, finishRef, bottom }: { onDone: (b: AudioBl
   const marks = useRef<number[]>([]);
   const [markN, setMarkN] = useState(0);
   const busy = useRef(false);
-  const [bgRec, setBgRec] = useState(true);
+  const [bgRec, setBgRec] = useState(false);
 
   useEffect(() => {
     let dead = false;
@@ -125,13 +124,10 @@ function Recorder({ onDone, onCancel, finishRef, bottom }: { onDone: (b: AudioBl
           Alert.alert(tr('Mikrofón'), tr('Na nahrávanie povoľ aplikácii prístup k mikrofónu v nastaveniach telefónu.'));
           return onCancel();
         }
-        // nahrávanie na pozadí beží ako služba s upozornením – Android 13+ chce povolenie na upozornenia
-        await Notifications.requestPermissionsAsync().catch(() => null);
-        // služba na pozadí sa pri prvom spustení niekedy nestihne pripojiť – skúsi znova, potom nahrá bez pozadia
+        // nahrávanie beží len v popredí (bez služby na pozadí) – pri prvom spustení skúsi ešte raz
         const tries: [boolean, number][] = [
-          [true, 0],
-          [true, 700],
-          [false, 300],
+          [false, 0],
+          [false, 600],
         ];
         let last: any = null;
         let ok = false;

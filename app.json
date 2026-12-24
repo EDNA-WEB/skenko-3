@@ -75,7 +75,9 @@
         }
       ],
       "blockedPermissions": [
-        "android.permission.WRITE_CALENDAR"
+        "android.permission.WRITE_CALENDAR",
+        "android.permission.FOREGROUND_SERVICE_MICROPHONE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ]
     },
     "ios": {
@@ -126,7 +128,7 @@
         {
           "microphonePermission": "SCANKO používa mikrofón na nahrávanie a diktovanie poznámok.",
           "recordAudioAndroid": true,
-          "enableBackgroundRecording": true,
+          "enableBackgroundRecording": false,
           "enableBackgroundPlayback": false
         }
       ],
